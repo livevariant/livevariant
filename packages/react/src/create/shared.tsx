@@ -203,6 +203,47 @@ export async function finishTest(input: {
   };
 }
 
+/**
+ * What a failed create() says on the form. A schema failure is a ZodError
+ * whose `message` is the issue list as JSON, which is useful in a log and
+ * unreadable next to a form, so issues become one sentence each, naming
+ * the variant they are about. Anything else keeps its own message.
+ */
+export function createErrorText(err: unknown): string {
+  const issues = (err as { issues?: unknown } | null)?.issues;
+  if (!Array.isArray(issues) || issues.length === 0) {
+    return err instanceof Error ? err.message : String(err);
+  }
+  const lines = (issues as SchemaIssue[]).map(issue => {
+    const path = issue.path ?? [];
+    const [root, slot, index] = path;
+    // The element is named only when it was given a name of its own:
+    // single-element forms call it "main" and never show the word.
+    const where =
+      root === "slots" && typeof index === "number"
+        ? `${slot === "main" ? "" : `${String(slot)}, `}variant ${index + 1}`
+        : root === "redirectUrl"
+          ? "click destination"
+          : issue.code === "custom"
+            ? ""
+            : path.join(".");
+    const what =
+      issue.code === "invalid_format" && issue.format === "url"
+        ? "enter a full address, starting with https://"
+        : (issue.message ?? "invalid value");
+    const line = where ? `${where}: ${what}` : what;
+    return line.charAt(0).toUpperCase() + line.slice(1);
+  });
+  return [...new Set(lines)].join("; ");
+}
+
+interface SchemaIssue {
+  code?: string;
+  format?: string;
+  path?: PropertyKey[];
+  message?: string;
+}
+
 /** The post-create wrapper: type-specific outputs plus the exit button. */
 export function InstallStep({
   title,
