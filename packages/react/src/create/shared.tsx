@@ -216,7 +216,7 @@ export function createErrorText(err: unknown): string {
   }
   const lines = (issues as SchemaIssue[]).map(issue => {
     const path = issue.path ?? [];
-    const [root, slot, index] = path;
+    const [root, slot, index, field] = path;
     // The element is named only when it was given a name of its own:
     // single-element forms call it "main" and never show the word.
     const where =
@@ -227,10 +227,22 @@ export function createErrorText(err: unknown): string {
           : issue.code === "custom"
             ? ""
             : path.join(".");
+    // An email variant holds two addresses, so the field is part of the
+    // sentence: without it, both failing reads as one.
+    const subject =
+      field === "image"
+        ? "the image needs"
+        : field === "url"
+          ? "the destination needs"
+          : field === undefined
+            ? "needs"
+            : `${String(field)} needs`;
     const what =
       issue.code === "invalid_format" && issue.format === "url"
-        ? "enter a full address, starting with https://"
-        : (issue.message ?? "invalid value");
+        ? `${subject} a full address, starting with https://`
+        : field === undefined
+          ? (issue.message ?? "invalid value")
+          : `${String(field)}: ${issue.message ?? "invalid value"}`;
     const line = where ? `${where}: ${what}` : what;
     return line.charAt(0).toUpperCase() + line.slice(1);
   });

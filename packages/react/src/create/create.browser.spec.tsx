@@ -152,7 +152,7 @@ describe("a config the schema refuses", () => {
     clickButton(container, "Create redirect test");
     await until(() => container.querySelector('[role="alert"]') !== null);
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(
-      "Variant 2: enter a full address, starting with https://"
+      "Variant 2: the destination needs a full address, starting with https://"
     );
     expect(created).toHaveLength(0);
 
@@ -177,6 +177,36 @@ describe("a config the schema refuses", () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(
       "Hero, variant 1: variant must define url, image, html, md or text; " +
         "Hero, variant 2: variant must define url, image, html, md or text"
+    );
+  });
+
+  it("tells an email variant's two addresses apart when both are wrong", async () => {
+    const container = render(
+      <CreateTest serverUrl={SERVER} defaultType="email" onCreated={ignore} />
+    );
+    await until(
+      () => container.textContent?.includes("Image variants") ?? false
+    );
+    setValue(
+      byLabel(container, "Element 1 variant 1 image URL"),
+      "cdn.example/a.png"
+    );
+    setValue(
+      byLabel(container, "Element 1 variant 1 click destination"),
+      "example.com/a"
+    );
+    setValue(
+      byLabel(container, "Element 1 variant 2 image URL"),
+      "https://cdn.example/b.png"
+    );
+    clickButton(container, "Create email test");
+    await until(() => container.querySelector('[role="alert"]') !== null);
+    const text = container.querySelector('[role="alert"]')?.textContent;
+    expect(text).toContain(
+      "Hero, variant 1: the image needs a full address, starting with https://"
+    );
+    expect(text).toContain(
+      "Hero, variant 1: the destination needs a full address, starting with https://"
     );
   });
 });
