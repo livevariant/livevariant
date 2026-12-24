@@ -49,8 +49,17 @@ shape decides which variant fields you fill and which URLs you hand out.
 | Shape               | Variant fields   | Deliverable                                                                  |
 | ------------------- | ---------------- | ---------------------------------------------------------------------------- |
 | **Email / image**   | `image` (+ optional `url` click destination) | The `serveNoAutoContext` URL in an `<img>`, the `clickNoAutoContext` URL around it, the pixel for conversions |
-| **Page redirect**   | `url` per variant | ONE serve URL that 302s each visitor to their sticky page; ideal for ads, bio links, QR codes |
+| **Page redirect**   | `url` per variant | ONE serve URL that 302s each visitor to their sticky page; ideal for social posts, bio links, QR codes |
 | **Website content** | `text` / `html` / `md` | The encoded config, served on the page through the SDK or the tag (see "Running a test on a website") |
+
+Do not use a serve link as the final URL of a Google Ad when the pages are on
+another domain, as they are with the hosted server. Google disapproves ads
+whose final URL redirects to a different domain ("destination mismatch",
+https://support.google.com/adspolicy/answer/16428020; exceptions need
+Google's prior approval). For ad traffic, point the ad at a page on the
+user's own domain and run the website shape there, or split the traffic with
+Google Ads' own experiments. Check other ad networks' redirect rules before
+recommending the link for them.
 
 Mixing fields is allowed (a variant with both `image` and `url` serves the
 image and clicks through to the url), but keep one shape per test unless you
