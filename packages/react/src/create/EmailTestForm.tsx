@@ -46,7 +46,7 @@ function fresh(index: number): ImageVariant {
 function websiteEmbed(
   created: CreatedTest,
   slotKeys: string[],
-  canClick: boolean,
+  canClick: (slotKey: string) => boolean,
   publishableKey?: string
 ): string {
   const origin = created.serverUrl;
@@ -59,7 +59,7 @@ function websiteEmbed(
         ? withParam(created.urls.click, `slot=${key}`)
         : created.urls.click;
       const image = `<img src="${serve}" alt="" />`;
-      return canClick ? `<a href="${click}">${image}</a>` : image;
+      return canClick(key) ? `<a href="${click}">${image}</a>` : image;
     })
     .join("\n");
   return (
@@ -134,15 +134,20 @@ export function EmailTestForm(props: CreateTestProps) {
     const { serve, click } = created.urls.noAuto;
     // With nowhere to land, the click link answers 400: hand over the
     // bare image instead, and no conversion step that needs the click.
-    const canClick = !clickNeedsDestination;
+    // Judged per element, as the click endpoint does.
     const multi = elements.slots.length > 1;
     const slotKeys = multi ? elements.slots.map(slot => slot.key) : [""];
+    const canClick = (key: string) =>
+      redirectUrl.trim() !== "" ||
+      elements.slots
+        .filter(slot => !multi || slot.key === key)
+        .every(slot => slot.variants.every(v => v.url.trim() !== ""));
     const emailBlocks = slotKeys
       .map(key => {
         const s = key ? withParam(serve, `slot=${key}`) : serve;
         const c = key ? withParam(click, `slot=${key}`) : click;
         const image = `<img src="${s}&id={{contact.id}}" alt="" />`;
-        return canClick
+        return canClick(key)
           ? `<a href="${c}&id={{contact.id}}">${image}</a>`
           : image;
       })
@@ -160,7 +165,7 @@ export function EmailTestForm(props: CreateTestProps) {
           }
           code={emailBlocks}
         />
-        {canClick && (
+        {slotKeys.some(canClick) && (
           <>
             <Snippet
               intro="Clicks count on their own. To count a conversion after the click too, put the tag on the page your email links to and on the page where people convert (same site, same tab):"

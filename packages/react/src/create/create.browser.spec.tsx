@@ -233,6 +233,49 @@ describe("the email flow", () => {
     expect(container.textContent).not.toContain("sdk.trackConversion()");
   });
 
+  it("decides per element whether there is a click link", async () => {
+    const container = render(
+      <CreateTest serverUrl={SERVER} defaultType="email" onCreated={ignore} />
+    );
+    await until(
+      () => container.textContent?.includes("Image variants") ?? false
+    );
+    clickButton(container, "Test another element");
+    await until(
+      () =>
+        container.querySelector(
+          '[aria-label="Element 2 variant 2 image URL"]'
+        ) !== null
+    );
+    for (const element of [1, 2]) {
+      for (const variant of [1, 2]) {
+        const label = `Element ${element} variant ${variant}`;
+        setValue(
+          byLabel(container, `${label} image URL`),
+          `https://cdn.example/${element}-${variant}.png`
+        );
+        // Let the row re-render: each patch starts from the last one.
+        await new Promise(resolve => setTimeout(resolve, 0));
+        if (element === 1) {
+          setValue(
+            byLabel(container, `${label} click destination`),
+            `https://example.com/${variant}`
+          );
+          await new Promise(resolve => setTimeout(resolve, 0));
+        }
+      }
+    }
+    clickButton(container, "Create email test");
+    await until(
+      () => container.textContent?.includes("Put it in your email") ?? false
+    );
+    const text = container.textContent ?? "";
+    expect(text).toMatch(/\/c\/[^"]*slot=hero/);
+    expect(text).toMatch(/\/s\/[^"]*slot=element-2/);
+    expect(text).not.toMatch(/\/c\/[^"]*slot=element-2/);
+    expect(text).toContain("sdk.trackConversion()");
+  });
+
   it("uploads an image through the deployment's asset store", async () => {
     const uploads: string[] = [];
     const fakeFetch = (async (input: RequestInfo | URL) => {
