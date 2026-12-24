@@ -46,6 +46,7 @@ function fresh(index: number): ImageVariant {
 function websiteEmbed(
   created: CreatedTest,
   slotKeys: string[],
+  canClick: boolean,
   publishableKey?: string
 ): string {
   const origin = created.serverUrl;
@@ -57,7 +58,8 @@ function websiteEmbed(
       const click = key
         ? withParam(created.urls.click, `slot=${key}`)
         : created.urls.click;
-      return `<a href="${click}"><img src="${serve}" alt="" /></a>`;
+      const image = `<img src="${serve}" alt="" />`;
+      return canClick ? `<a href="${click}">${image}</a>` : image;
     })
     .join("\n");
   return (
@@ -107,7 +109,9 @@ export function EmailTestForm(props: CreateTestProps) {
             slot.variants.map(v => ({
               name: v.name,
               image: v.image || undefined,
-              url: v.url || undefined
+              // redirectUrl, not url: the serve link prefers url over the
+              // image, so a page there would replace the picture.
+              redirectUrl: v.url.trim() || undefined
             }))
           ])
         ),
@@ -128,13 +132,19 @@ export function EmailTestForm(props: CreateTestProps) {
     // assignment made there would be about their machine, not the
     // reader (core/urls.ts).
     const { serve, click } = created.urls.noAuto;
+    // With nowhere to land, the click link answers 400: hand over the
+    // bare image instead, and no conversion step that needs the click.
+    const canClick = !clickNeedsDestination;
     const multi = elements.slots.length > 1;
     const slotKeys = multi ? elements.slots.map(slot => slot.key) : [""];
     const emailBlocks = slotKeys
       .map(key => {
         const s = key ? withParam(serve, `slot=${key}`) : serve;
         const c = key ? withParam(click, `slot=${key}`) : click;
-        return `<a href="${c}&id={{contact.id}}"><img src="${s}&id={{contact.id}}" alt="" /></a>`;
+        const image = `<img src="${s}&id={{contact.id}}" alt="" />`;
+        return canClick
+          ? `<a href="${c}&id={{contact.id}}">${image}</a>`
+          : image;
       })
       .join("\n");
     return (
@@ -150,21 +160,30 @@ export function EmailTestForm(props: CreateTestProps) {
           }
           code={emailBlocks}
         />
+        {canClick && (
+          <>
+            <Snippet
+              intro="Clicks count on their own. To count a conversion after the click too, put the tag on the page your email links to and on the page where people convert (same site, same tab):"
+              code={conversionTag(created.serverUrl)}
+            />
+            <Snippet
+              intro="Then this on the page that counts as a conversion (a thank-you page, for example):"
+              code={CONVERSION_CALL}
+            />
+          </>
+        )}
         <Snippet
-          intro="Clicks count on their own. To count a conversion after the click too, put the tag on the page your email links to and on the page where people convert (same site, same tab):"
-          code={conversionTag(created.serverUrl)}
-        />
-        <Snippet
-          intro="Then this on the page that counts as a conversion (a thank-you page, for example):"
-          code={CONVERSION_CALL}
-        />
-        <Snippet
-          intro="No scripts allowed there? This image works only if the page can fill in the same id your email used; without it, nothing is counted:"
+          intro="Without scripts, this image counts a conversion, but only if the page can fill in the same id your email used:"
           code={`<img src="${created.urls.pixel}?id={{contact.id}}" width="1" height="1" alt="" />`}
         />
         <Snippet
           intro="The same test on a website: the tag identifies visitors first-party and upgrades the image URLs (readers who clicked through from the email keep the exact variants their email showed). The style keeps images invisible until upgraded, revealing after 2.5s no matter what:"
-          code={websiteEmbed(created, slotKeys, props.publishableKeys?.[0])}
+          code={websiteEmbed(
+            created,
+            slotKeys,
+            canClick,
+            props.publishableKeys?.[0]
+          )}
         />
       </InstallStep>
     );

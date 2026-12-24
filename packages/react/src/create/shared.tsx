@@ -168,6 +168,7 @@ export interface VariantInput {
   url?: string;
   image?: string;
   text?: string;
+  redirectUrl?: string;
 }
 
 export async function finishTest(input: {

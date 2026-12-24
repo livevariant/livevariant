@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { decodeConfig } from "@livevariant/core";
 import { CreateTest } from "./CreateTest.js";
 import type { CreatedTest } from "../types.js";
 
@@ -156,6 +157,10 @@ describe("the email flow", () => {
       byLabel(container, "Element 1 variant 2 image URL"),
       "https://cdn.example/b.png"
     );
+    setValue(
+      container.querySelector("#lv-redirect") as HTMLInputElement,
+      "https://example.com/"
+    );
     clickButton(container, "Create email test");
     await until(() => created.length > 0);
     expect(created[0].type).toBe("email");
@@ -176,6 +181,56 @@ describe("the email flow", () => {
     // The website embed: tag plus hide-until-upgraded style.
     expect(container.textContent).toContain(`${SERVER}/sdk.js`);
     expect(container.textContent).toContain("lv-reveal");
+  });
+
+  async function createEmail(destinations: string[]) {
+    const created: CreatedTest[] = [];
+    const container = render(
+      <CreateTest
+        serverUrl={SERVER}
+        defaultType="email"
+        onCreated={t => created.push(t)}
+      />
+    );
+    await until(
+      () => container.textContent?.includes("Image variants") ?? false
+    );
+    ["a", "b"].forEach((name, i) => {
+      setValue(
+        byLabel(container, `Element 1 variant ${i + 1} image URL`),
+        `https://cdn.example/${name}.png`
+      );
+      if (destinations[i]) {
+        setValue(
+          byLabel(container, `Element 1 variant ${i + 1} click destination`),
+          destinations[i]
+        );
+      }
+    });
+    clickButton(container, "Create email test");
+    await until(
+      () => container.textContent?.includes("Put it in your email") ?? false
+    );
+    return { container, test: created[0] };
+  }
+
+  it("keeps the image servable when a variant has its own click destination", async () => {
+    const pages = ["https://example.com/a", "https://example.com/b"];
+    const { container, test } = await createEmail(pages);
+    const { config } = await decodeConfig(test.encoded);
+    const variants = Object.values(config.slots)[0];
+    // The serve link prefers url over image: a page in url would be
+    // fetched as the picture.
+    expect(variants.map(v => v.url)).toEqual([undefined, undefined]);
+    expect(variants.map(v => v.redirectUrl)).toEqual(pages);
+    expect(container.textContent).toContain(`${SERVER}/c/`);
+  });
+
+  it("hands over no click link when there is nowhere to land", async () => {
+    const { container } = await createEmail([]);
+    expect(container.textContent).toContain(`${SERVER}/s/`);
+    expect(container.textContent).not.toContain(`${SERVER}/c/`);
+    expect(container.textContent).not.toContain("sdk.trackConversion()");
   });
 
   it("uploads an image through the deployment's asset store", async () => {
