@@ -143,3 +143,44 @@ describe("the ESP template card", () => {
     expect(ids[2]).toBe(ids[0]);
   });
 });
+
+describe("the URLs card", () => {
+  const pages = [
+    { url: "https://shop.example.com/a", name: "a" },
+    { url: "https://shop.example.com/b", name: "b" }
+  ];
+
+  it("gives a page test an id-less link and no click link that would 400", async () => {
+    const { encoded } = await encodeConfig({
+      v: 2,
+      slots: { main: pages },
+      statsKeyHash: "a".repeat(64)
+    });
+    const container = render(encoded);
+    await until(() => field(container, "Share link") != null);
+    // A literal placeholder in a shared link makes everyone one visitor.
+    expect(field(container, "Share link")!.value).toBe(
+      `https://livevariant.link/s/${encoded}`
+    );
+    expect(field(container, "Click")).toBeNull();
+    expect(field(container, "Click (no derived context)")).toBeNull();
+  });
+
+  it("keeps the click link when there is somewhere to land", async () => {
+    const { encoded } = await encodeConfig({
+      v: 2,
+      slots: {
+        main: [
+          { image: "https://cdn.example.com/a.png", name: "a" },
+          { image: "https://cdn.example.com/b.png", name: "b" }
+        ]
+      },
+      redirectUrl: "https://shop.example.com/",
+      statsKeyHash: "a".repeat(64)
+    });
+    const container = render(encoded);
+    await until(() => field(container, "Click") != null);
+    expect(field(container, "Click (no derived context)")).not.toBeNull();
+    expect(field(container, "Share link")).toBeNull();
+  });
+});

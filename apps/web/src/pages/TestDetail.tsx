@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { Bookmark, Check, Copy, UserPlus } from "lucide-react";
-import { buildTestUrls, configToTemplateQuery } from "@livevariant/core";
+import {
+  buildTestUrls,
+  clickTarget,
+  configToTemplateQuery,
+  slotEntries
+} from "@livevariant/core";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -452,6 +457,21 @@ export function TestDetail() {
   );
   const multiSlot = test.slots.length > 1;
   const slotParam = (slot: string | null) => (slot ? `slot=${slot}&` : "");
+  const entries = test.config ? slotEntries(test.config) : [];
+  // Page variants (a url, no image) can also be shared as a plain link:
+  // with no id on it, each browser is its own visitor.
+  const shareable =
+    entries.length > 0 &&
+    entries.every(([, variants]) => variants.every(v => v.url && !v.image));
+  // The click endpoint refuses unless every variant of the slot has a
+  // destination, so a link that would answer 400 is not offered.
+  const clickable = (slot: string | null) =>
+    !test.config ||
+    entries
+      .filter(([key]) => slot === null || key === slot)
+      .every(([key, variants]) =>
+        variants.every(v => clickTarget(test.config!, key, v) !== undefined)
+      );
   // The ESP template is derived from the REAL config, so slots, names,
   // dims and the stats key all survive into future campaigns; null when
   // the config has inline content the parameter form cannot express.
@@ -506,16 +526,33 @@ element.textContent = test.variant.text;`;
               combination across all of them.
             </p>
           )}
+          {shareable &&
+            (multiSlot ? test.slots : [null]).map(slot => (
+              <CopyField
+                key={slot ?? "single"}
+                label={slot ? `Share link (${slot})` : "Share link"}
+                value={slot ? `${urls.serve}?slot=${slot}` : urls.serve}
+              />
+            ))}
+          <p className="text-muted-foreground text-sm">
+            {shareable &&
+              "Use the share link anywhere everyone gets the same link: a post, a bio, a QR code. "}
+            The links below are for email. Replace{" "}
+            <code>{"{{recipient_id}}"}</code> with your email tool's merge tag:
+            left as it is, everyone counts as one visitor and sees one variant.
+          </p>
           {(multiSlot ? test.slots : [null]).map(slot => (
             <div key={slot ?? "single"} className="space-y-3">
               <CopyField
                 label={slot ? `Serve (${slot})` : "Serve"}
                 value={`${urls.serve}?${slotParam(slot)}id={{recipient_id}}`}
               />
-              <CopyField
-                label={slot ? `Click (${slot})` : "Click"}
-                value={`${urls.click}?${slotParam(slot)}id={{recipient_id}}`}
-              />
+              {clickable(slot) && (
+                <CopyField
+                  label={slot ? `Click (${slot})` : "Click"}
+                  value={`${urls.click}?${slotParam(slot)}id={{recipient_id}}`}
+                />
+              )}
             </div>
           ))}
           <CopyField
@@ -544,14 +581,16 @@ element.textContent = test.variant.text;`;
                 }
                 value={`${urls.noAuto.serve}&${slotParam(slot)}id={{recipient_id}}`}
               />
-              <CopyField
-                label={
-                  slot
-                    ? `Click (${slot}, no derived context)`
-                    : "Click (no derived context)"
-                }
-                value={`${urls.noAuto.click}&${slotParam(slot)}id={{recipient_id}}`}
-              />
+              {clickable(slot) && (
+                <CopyField
+                  label={
+                    slot
+                      ? `Click (${slot}, no derived context)`
+                      : "Click (no derived context)"
+                  }
+                  value={`${urls.noAuto.click}&${slotParam(slot)}id={{recipient_id}}`}
+                />
+              )}
             </div>
           ))}
         </CardContent>
