@@ -74,7 +74,7 @@ shape decides which variant fields you fill and which URLs you hand out.
 
 | Shape               | Variant fields   | Deliverable                                                                  |
 | ------------------- | ---------------- | ---------------------------------------------------------------------------- |
-| **Email / image**   | \`image\` (+ optional \`redirectUrl\` click destination) | The \`serveNoAutoContext\` URL in an \`<img>\`, the \`clickNoAutoContext\` URL around it, the pixel for conversions |
+| **Email / image**   | \`image\` (the click destination is the test's \`redirectUrl\`) | The \`serveNoAutoContext\` URL in an \`<img>\`, the \`clickNoAutoContext\` URL around it, the pixel for conversions |
 | **Page redirect**   | \`url\` per variant | ONE serve URL that 302s each visitor to their sticky page; ideal for social posts, bio links, QR codes |
 | **Website content** | \`text\` / \`html\` / \`md\` | The encoded config, served on the page through the SDK or the tag (see "Running a test on a website") |
 
@@ -89,7 +89,9 @@ recommending the link for them.
 
 Do not put both \`image\` and \`url\` on a variant. The serve link redirects to
 the \`url\`, so an email would show a broken picture, and the click link ignores
-it. The page a click leads to is \`redirectUrl\`, on the variant or the test.`;
+it. Set the page a click leads to once, as the test's \`redirectUrl\`. Set it on
+a variant only when variants lead to different pages: \`build_test\` then
+returns no \`emailTemplate\`, which recurring campaigns need.`;
 
 const ELEMENTS_SECTION = `## Testing several elements at once
 
