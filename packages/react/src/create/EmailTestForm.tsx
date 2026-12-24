@@ -13,6 +13,7 @@ import {
   variantName,
   withParam
 } from "./shared.js";
+import { CONVERSION_CALL, conversionTag } from "./conversion.js";
 
 /**
  * Email / image test: the variants are images, the deliverable is one
@@ -150,8 +151,16 @@ export function EmailTestForm(props: CreateTestProps) {
           code={emailBlocks}
         />
         <Snippet
-          intro="Counting a conversion later (a thank-you page, for example) without any script:"
-          code={`<img src="${created.urls.pixel}" width="1" height="1" alt="" />`}
+          intro="Clicks count on their own. To count a conversion after the click too, put the tag on the page your email links to and on the page where people convert (same site, same tab):"
+          code={conversionTag(created.serverUrl)}
+        />
+        <Snippet
+          intro="Then this on the page that counts as a conversion (a thank-you page, for example):"
+          code={CONVERSION_CALL}
+        />
+        <Snippet
+          intro="No scripts allowed there? This image works only if the page can fill in the same id your email used; without it, nothing is counted:"
+          code={`<img src="${created.urls.pixel}?id={{contact.id}}" width="1" height="1" alt="" />`}
         />
         <Snippet
           intro="The same test on a website: the tag identifies visitors first-party and upgrades the image URLs (readers who clicked through from the email keep the exact variants their email showed). The style keeps images invisible until upgraded, revealing after 2.5s no matter what:"

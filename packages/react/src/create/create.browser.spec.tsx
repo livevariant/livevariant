@@ -127,6 +127,11 @@ describe("the redirect flow", () => {
     );
     expect(container.textContent).toContain("Redirecting you to");
     expect(container.querySelector('a[href="/settings"]')).not.toBeNull();
+    // Conversions go through the tag, which holds the identity the
+    // redirect handed over. An id-less pixel would record nothing.
+    expect(container.textContent).toContain(`${SERVER}/sdk.js`);
+    expect(container.textContent).toContain("sdk.trackConversion()");
+    expect(container.textContent).not.toContain("/px/");
   });
 });
 
@@ -163,8 +168,10 @@ describe("the email flow", () => {
     expect(container.textContent).toContain(
       `${SERVER}/s/${created[0].encoded}?auto=0`
     );
+    expect(container.textContent).toContain("sdk.trackConversion()");
+    // The pixel credits whoever its id names, so it never goes out bare.
     expect(container.textContent).toContain(
-      `${SERVER}/px/${created[0].encoded}`
+      `${SERVER}/px/${created[0].encoded}?id=`
     );
     // The website embed: tag plus hide-until-upgraded style.
     expect(container.textContent).toContain(`${SERVER}/sdk.js`);

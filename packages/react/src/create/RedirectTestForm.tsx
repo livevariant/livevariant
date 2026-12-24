@@ -9,6 +9,7 @@ import {
   useBasics,
   variantName
 } from "./shared.js";
+import { CONVERSION_CALL, conversionTag } from "./conversion.js";
 
 /**
  * Page redirect test: the variants ARE destination pages, and the
@@ -69,8 +70,12 @@ export function RedirectTestForm(props: CreateTestProps) {
           code={created.urls.serve}
         />
         <Snippet
-          intro="Counting a conversion on the destination (a thank-you page, for example):"
-          code={`<img src="${created.urls.pixel}" width="1" height="1" alt="" />`}
+          intro="Counting conversions takes two steps. First, the tag on every destination page and on the page where people convert (same site, same tab):"
+          code={conversionTag(created.serverUrl)}
+        />
+        <Snippet
+          intro="Then this on the page that counts as a conversion (a thank-you page, for example):"
+          code={CONVERSION_CALL}
         />
         <p className="lv-hint">
           Visitors see a brief "Redirecting you to…" page for destination
