@@ -48,7 +48,7 @@ shape decides which variant fields you fill and which URLs you hand out.
 
 | Shape               | Variant fields   | Deliverable                                                                  |
 | ------------------- | ---------------- | ---------------------------------------------------------------------------- |
-| **Email / image**   | `image` (+ optional `url` click destination) | The `serveNoAutoContext` URL in an `<img>`, the `clickNoAutoContext` URL around it, the pixel for conversions |
+| **Email / image**   | `image` (+ optional `redirectUrl` click destination) | The `serveNoAutoContext` URL in an `<img>`, the `clickNoAutoContext` URL around it, the pixel for conversions |
 | **Page redirect**   | `url` per variant | ONE serve URL that 302s each visitor to their sticky page; ideal for social posts, bio links, QR codes |
 | **Website content** | `text` / `html` / `md` | The encoded config, served on the page through the SDK or the tag (see "Running a test on a website") |
 
@@ -61,9 +61,9 @@ user's own domain and run the website shape there, or split the traffic with
 Google Ads' own experiments. Check other ad networks' redirect rules before
 recommending the link for them.
 
-Mixing fields is allowed (a variant with both `image` and `url` serves the
-image and clicks through to the url), but keep one shape per test unless you
-know why you are mixing.
+Do not put both `image` and `url` on a variant. The serve link redirects to
+the `url`, so an email would show a broken picture, and the click link ignores
+it. The page a click leads to is `redirectUrl`, on the variant or the test.
 
 ## Testing several elements at once
 
@@ -82,7 +82,7 @@ one variant: a bundled win never tells you which half worked.
 | --------- | ------------ | ------------ |
 | `slots` / `variants` | yes | The test itself: elements and their variants. `variants` is shorthand for a single `main` slot. |
 | `variant.name` | yes | Label shown in stats. Name after the hypothesis (`warm-scene`), not `v2`. |
-| `variant.url` | yes | Redirect destination (redirect shape) or click-through (email shape). |
+| `variant.url` | yes | Redirect destination (redirect shape). Leave it out when the variant has an `image`: the serve link prefers `url`, so the picture breaks. |
 | `variant.image` | yes | Image served for this variant; upload via `upload_image` or any public URL. |
 | `variant.text/html/md` | yes | Inline content for SDK-served website tests. |
 | `variant.redirectUrl` | yes | Per-variant CLICK destination, wins over the config-level one. |
