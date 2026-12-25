@@ -134,6 +134,13 @@ network-derived context; always use on email links), `to` (explicit click
 destination), `slot`. The `id` is also what makes a pull COUNT: see
 "Only identified pulls are counted" under limits.
 
+For a link shared on the web (a bio link, a QR code, a button), leave `id`
+and `auto=0` out: a cookie then keeps each browser on one variant and counts
+it once. An unfilled `id={{recipient_id}}` gives every visitor the same id, so
+they all get one variant and count as one person. `auto=0` without an `id`
+counts nobody. `auto=0` does not mean a fixed 50/50 split; there is no setting
+for that.
+
 Why this matters for email templates: wire the fixed parts (`kh`, `auto=0`,
 `id={{merge_tag}}`) into an ESP template once, and campaign managers fill in
 nothing but variant URLs, landing pages and a campaign name through ordinary
