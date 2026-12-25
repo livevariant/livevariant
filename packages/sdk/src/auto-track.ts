@@ -191,6 +191,9 @@ export function autoTrack(options: AutoTrackOptions): AutoTracker {
           fetchImpl(`${options.serverUrl}/reward`, {
             method: "POST",
             headers: { "content-type": "application/json" },
+            // A conversion is often a click that leaves the page, and
+            // the browser cancels a plain fetch when the page unloads.
+            keepalive: true,
             body: JSON.stringify({
               testId: participation.testId,
               idHash: participation.idHash,

@@ -135,4 +135,18 @@ describe("createTest headless", () => {
       amount: 2
     });
   });
+
+  it("sends the reward so that it outlives the page", async () => {
+    const server = fakeServer(1);
+    const inits: RequestInit[] = [];
+    const test = await createTest(cfg("keepalive"), {
+      ...options(server),
+      fetch: ((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith("/reward")) inits.push(init ?? {});
+        return server.fetch(input, init);
+      }) as typeof fetch
+    });
+    await test.trackConversion();
+    expect(inits.map(init => init.keepalive)).toEqual([true]);
+  });
 });

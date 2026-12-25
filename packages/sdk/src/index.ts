@@ -649,6 +649,8 @@ export async function createTest(
       await fetchImpl(`${serverUrl}/reward`, {
         method: "POST",
         headers: { "content-type": "application/json" },
+        // Survives the navigation a converting click starts.
+        keepalive: true,
         signal: AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
         body: JSON.stringify({
           testId,
