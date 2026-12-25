@@ -74,13 +74,24 @@ shape decides which variant fields you fill and which URLs you hand out.
 
 | Shape               | Variant fields   | Deliverable                                                                  |
 | ------------------- | ---------------- | ---------------------------------------------------------------------------- |
-| **Email / image**   | \`image\` (+ optional \`url\` click destination) | The \`serveNoAutoContext\` URL in an \`<img>\`, the \`clickNoAutoContext\` URL around it, the pixel for conversions |
-| **Page redirect**   | \`url\` per variant | ONE serve URL that 302s each visitor to their sticky page; ideal for ads, bio links, QR codes |
+| **Email / image**   | \`image\` (the click destination is the test's \`redirectUrl\`) | The \`serveNoAutoContext\` URL in an \`<img>\`, the \`clickNoAutoContext\` URL around it, the pixel for conversions |
+| **Page redirect**   | \`url\` per variant | ONE serve URL that 302s each visitor to their sticky page; ideal for social posts, bio links, QR codes |
 | **Website content** | \`text\` / \`html\` / \`md\` | The encoded config, served on the page through the SDK or the tag (see "Running a test on a website") |
 
-Mixing fields is allowed (a variant with both \`image\` and \`url\` serves the
-image and clicks through to the url), but keep one shape per test unless you
-know why you are mixing.`;
+Do not use a serve link as the final URL of a Google Ad when the pages are on
+another domain, as they are with the hosted server. Google disapproves ads
+whose final URL redirects to a different domain ("destination mismatch",
+https://support.google.com/adspolicy/answer/16428020; exceptions need
+Google's prior approval). For ad traffic, point the ad at a page on the
+user's own domain and run the website shape there, or split the traffic with
+Google Ads' own experiments. Check other ad networks' redirect rules before
+recommending the link for them.
+
+Do not put both \`image\` and \`url\` on a variant. The serve link redirects to
+the \`url\`, so an email would show a broken picture, and the click link ignores
+it. Set the page a click leads to once, as the test's \`redirectUrl\`. Set it on
+a variant only when variants lead to different pages: \`build_test\` then
+returns no \`emailTemplate\`, which recurring campaigns need.`;
 
 const ELEMENTS_SECTION = `## Testing several elements at once
 
@@ -99,7 +110,7 @@ const PARAMS_SECTION = `## Every config parameter, and when to use it
 | --------- | ------------ | ------------ |
 | \`slots\` / \`variants\` | yes | The test itself: elements and their variants. \`variants\` is shorthand for a single \`main\` slot. |
 | \`variant.name\` | yes | Label shown in stats. Name after the hypothesis (\`warm-scene\`), not \`v2\`. |
-| \`variant.url\` | yes | Redirect destination (redirect shape) or click-through (email shape). |
+| \`variant.url\` | yes | Redirect destination (redirect shape). Leave it out when the variant has an \`image\`: the serve link prefers \`url\`, so the picture breaks. |
 | \`variant.image\` | yes | Image served for this variant; upload via \`upload_image\` or any public URL. |
 | \`variant.text/html/md\` | yes | Inline content for SDK-served website tests. |
 | \`variant.redirectUrl\` | yes | Per-variant CLICK destination, wins over the config-level one. |
@@ -148,6 +159,13 @@ visitor/recipient identifier, hashed per test server-side), \`auto=0\` (drop
 network-derived context; always use on email links), \`to\` (explicit click
 destination), \`slot\`. The \`id\` is also what makes a pull COUNT: see
 "Only identified pulls are counted" under limits.
+
+For a link shared on the web (a bio link, a QR code, a button), leave \`id\`
+and \`auto=0\` out: a cookie then keeps each browser on one variant and counts
+it once. An unfilled \`id={{recipient_id}}\` gives every visitor the same id, so
+they all get one variant and count as one person. \`auto=0\` without an \`id\`
+counts nobody. \`auto=0\` does not mean a fixed 50/50 split; there is no setting
+for that.
 
 Why this matters for email templates: wire the fixed parts (\`kh\`, \`auto=0\`,
 \`id={{merge_tag}}\`) into an ESP template once, and campaign managers fill in
@@ -565,8 +583,9 @@ test's stats secret.
 ## The capability ladder
 
 1. **Just URLs**: compose a test from documented query parameters
-   (\`${serve}/s?v=<url-a>&v=<url-b>&id={{recipient_id}}&auto=0\`); each distinct
-   parameter set IS its own test. The skill documents the full grammar.
+   (\`${serve}/s?v=<url-a>&v=<url-b>\`); each distinct parameter set IS its
+   own test. In email, and only there, end the link with
+   \`&id={{recipient_id}}&auto=0\`. The skill documents the full grammar.
 2. **Tools**: build_test / inspect_test / generate_priors / get_stats /
    get_test_status / upload_image / variant_brief / list_tests via MCP or
    REST.
