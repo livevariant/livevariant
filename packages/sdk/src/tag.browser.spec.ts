@@ -65,10 +65,12 @@ describe("the tag", () => {
       `${window.location.pathname}?_lvt=${testId}&_lvid=${"d".repeat(64)}&_lvvar=1`
     );
     const rewards: unknown[] = [];
+    const keepalive: unknown[] = [];
     const original = window.fetch;
     window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input).endsWith("/reward")) {
         rewards.push(JSON.parse(String(init?.body)));
+        keepalive.push(init?.keepalive);
         return Response.json({ rewarded: true, first: true });
       }
       return new Response("nope", { status: 404 });
@@ -84,6 +86,8 @@ describe("the tag", () => {
       await tag?.sdk.trackConversion();
       expect(rewards).toHaveLength(1);
       expect((rewards[0] as { testId: string }).testId).toBe(testId);
+      // Without it the browser drops a conversion whose click leaves the page.
+      expect(keepalive).toEqual([true]);
     } finally {
       window.fetch = original;
       window.history.replaceState(window.history.state, "", landing);
