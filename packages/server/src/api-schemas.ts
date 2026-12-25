@@ -97,11 +97,16 @@ export const chooseRequestSchema = z
      * key's org; `encoded` rides along ONLY then, which is the explicit
      * consent that lets a JS-mode config reach the server at all. Both
      * are ignored entirely on deployments without accounts.
+     *
+     * A malformed key is dropped, not refused. Registration is a side
+     * effect of serving: a placeholder left in a pasted tag must cost
+     * the page its registration, never its test.
      */
     publishableKey: z
       .string()
       .regex(/^pk_[a-z0-9]{24}$/)
-      .optional(),
+      .optional()
+      .catch(undefined),
     encoded: z.string().max(8192).optional(),
     /** The sender's SDK version, stored on the record for later compat. */
     sdk: z.string().max(32).optional()

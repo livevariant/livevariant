@@ -1892,6 +1892,44 @@ describe("publishable-key registration on /choose", () => {
       }
     ]);
   });
+
+  it("serves the test when the publishable key is malformed, and registers nothing", async () => {
+    const calls: unknown[] = [];
+    const app = createApp({
+      store: new MemoryStore(),
+      rng: mulberry32(42),
+      provider: {
+        sessionOrgIds: async () => [],
+        keyPolicy: async () => null,
+        testOrg: async () => null,
+        listTests: async () => ({ tests: [], nextCursor: null }),
+        registerFromSdk: async (input: unknown) => {
+          calls.push(input);
+        }
+      }
+    });
+    const { encoded, testId } = await makeTest();
+    const params = paramsFromConfig(await decodeConfig(encoded));
+    const res = await app.request("/choose", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "https://shop.example"
+      },
+      body: JSON.stringify({
+        testId,
+        slotSizes: params.slotSizes,
+        dim: params.dim,
+        idHash: hex("v1"),
+        // What a pasted tag carries until someone replaces it.
+        publishableKey: "pk_YOUR_PUBLISHABLE_KEY",
+        encoded
+      })
+    });
+    expect(res.status).toBe(200);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(calls).toEqual([]);
+  });
 });
 
 describe("browser identity", () => {
