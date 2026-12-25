@@ -344,6 +344,8 @@ describe("the website flow", () => {
   it("puts custom reward events on the tag, whose watcher is the page's only one", async () => {
     const [tag] = await createWebsite("book_demo, start_trial");
     expect(tag).toContain('data-reward-events="book_demo,start_trial"');
+    // The list is page-wide, so the form says what it does to other tests.
+    expect(document.body.textContent).toContain("replace the defaults for all");
   });
 
   it("bracket-accesses slots whose keys are not identifiers", async () => {

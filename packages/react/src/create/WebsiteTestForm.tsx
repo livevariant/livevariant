@@ -153,6 +153,12 @@ export function WebsiteTestForm(props: CreateTestProps) {
           intro={`Conversions: these Google Analytics events count on their own, on any page with the tag: ${(events ?? DEFAULT_REWARD_EVENTS).join(", ")}. If the site sends none of them, put this on the page that counts as a conversion (a thank-you page, for example), next to the tag:`}
           code={CONVERSION_CALL}
         />
+        <p className="lv-hint">
+          Both ways count for every LiveVariant test the visitor is in, not only
+          this one.
+          {events &&
+            " The event names on the tag replace the defaults for all of them: if other tests on this site count different events, list those there too."}
+        </p>
         <Snippet
           intro="Prefer a bundler? Same call via npm (npm i @livevariant/sdk); with the tag on the page no options are needed:"
           code={`import { createTest } from "@livevariant/sdk";\n\nconst test = await createTest("${created.encoded}");\n${applyLines}`}
