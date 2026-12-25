@@ -30,7 +30,34 @@ function fresh(index: number): TextVariant {
   return { name: variantName(index), text: "" };
 }
 
-const PLACEHOLDER_KEY = "pk_YOUR_PUBLISHABLE_KEY";
+/** What the tag counts when told nothing (DEFAULT_REWARD_EVENTS, sdk). */
+const DEFAULT_REWARD_EVENTS = [
+  "purchase",
+  "sign_up",
+  "generate_lead",
+  "conversion"
+];
+
+/** For pages without GA4: goes on the page that means "converted". */
+const CONVERSION_CALL =
+  `<script>\n` +
+  `  window.addEventListener("load", function () {\n` +
+  `    if (window.livevariant) window.livevariant.sdk.trackConversion();\n` +
+  `  });\n` +
+  `</script>`;
+
+/** The names typed into the form, or undefined for the defaults. */
+function parseEvents(input: string): string[] | undefined {
+  const names = input
+    .split(",")
+    .map(name => name.trim())
+    .filter(Boolean);
+  return names.length > 0 ? names : undefined;
+}
+
+function escapeAttribute(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+}
 
 export function WebsiteTestForm(props: CreateTestProps) {
   const basics = useBasics(props);
@@ -38,7 +65,7 @@ export function WebsiteTestForm(props: CreateTestProps) {
   const [rewardEvents, setRewardEvents] = useState("");
   const keys = props.publishableKeys ?? [];
   const [pk, setPk] = useState<string | null>(null);
-  const activeKey = pk ?? keys[0] ?? PLACEHOLDER_KEY;
+  const activeKey = pk ?? keys[0];
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<CreatedTest | null>(null);
@@ -56,12 +83,7 @@ export function WebsiteTestForm(props: CreateTestProps) {
             slot.variants.map(v => ({ name: v.name, text: v.text }))
           ])
         ),
-        rewardEvents: rewardEvents
-          ? rewardEvents
-              .split(",")
-              .map(e => e.trim())
-              .filter(Boolean)
-          : undefined
+        rewardEvents: parseEvents(rewardEvents)
       });
       props.onCreated(test);
       setCreated(test);
@@ -83,6 +105,18 @@ export function WebsiteTestForm(props: CreateTestProps) {
         return `document.querySelector("#${slot.key}").textContent =\n  ${access};`;
       })
       .join("\n");
+    const events = parseEvents(rewardEvents);
+    // Only a real key goes in the tag: there is nothing to register to
+    // without one. The reward events are repeated here because the tag
+    // runs the page's one GA watcher and starts before the test loads.
+    const attributes = [
+      `src="${created.serverUrl}/sdk.js"`,
+      ...(activeKey ? [`data-publishable-key="${activeKey}"`] : []),
+      ...(events
+        ? [`data-reward-events="${escapeAttribute(events.join(","))}"`]
+        : [])
+    ];
+    const ids = elements.slots.map(slot => `id="${slot.key}"`).join(", ");
     return (
       <InstallStep
         title="Install it on your site"
@@ -108,22 +142,32 @@ export function WebsiteTestForm(props: CreateTestProps) {
           </Field>
         )}
         <Snippet
-          intro="The tag, once, in <head> (or as a Google Tag Manager Custom HTML tag with 'Support document.write' ticked). It carries the page config and tracks conversions on its own:"
-          code={`<script defer src="${created.serverUrl}/sdk.js"\n        data-publishable-key="${activeKey}"></script>`}
+          intro="The tag, once, directly in the page's <head>. Not through Google Tag Manager: it would arrive after the next snippet has run, and the test would not start."
+          code={`<script defer ${attributes.join("\n        ")}></script>`}
         />
         <Snippet
-          intro="Then serve the test where the content lives. The encoded string IS this exact test (identity, region and stats key included):"
-          code={`const test = await window.livevariant.sdk.createTest(\n  "${created.encoded}"\n);\n${applyLines}`}
+          intro={`Then this at the end of <body>, on the page being tested. The element it fills needs a matching id (${ids}). The encoded string IS this exact test (identity, region and stats key included):`}
+          code={`<script type="module">\nconst test = await window.livevariant.sdk.createTest(\n  "${created.encoded}"\n);\n${applyLines}\n</script>`}
         />
+        <Snippet
+          intro={`Conversions: these Google Analytics events count on their own, on any page with the tag: ${(events ?? DEFAULT_REWARD_EVENTS).join(", ")}. If the site sends none of them, put this on the page that counts as a conversion (a thank-you page, for example), next to the tag:`}
+          code={CONVERSION_CALL}
+        />
+        <p className="lv-hint">
+          Both ways count for every LiveVariant test the visitor is in, not only
+          this one.
+          {events &&
+            " The event names on the tag replace the defaults for all of them: if other tests on this site count different events, list those there too."}
+        </p>
         <Snippet
           intro="Prefer a bundler? Same call via npm (npm i @livevariant/sdk); with the tag on the page no options are needed:"
           code={`import { createTest } from "@livevariant/sdk";\n\nconst test = await createTest("${created.encoded}");\n${applyLines}`}
         />
         {keys.length === 0 && (
           <p className="lv-hint">
-            Replace {PLACEHOLDER_KEY} with a publishable key from Settings;
-            paired with your verified domain it makes this test appear under My
-            tests automatically.
+            To have this test appear under My tests automatically, verify your
+            domain in Settings and add data-publishable-key with a key from
+            there to the tag. The test runs without it.
           </p>
         )}
       </InstallStep>

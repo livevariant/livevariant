@@ -309,6 +309,45 @@ describe("the website flow", () => {
     expect(text).toContain('import { createTest } from "@livevariant/sdk"');
   });
 
+  async function createWebsite(rewardEvents?: string): Promise<string[]> {
+    const container = render(
+      <CreateTest serverUrl={SERVER} defaultType="website" onCreated={ignore} />
+    );
+    await until(() => container.textContent?.includes("Variants") ?? false);
+    setValue(byLabel(container, "Element 1 variant 1 text"), "Ship faster");
+    setValue(byLabel(container, "Element 1 variant 2 text"), "Ship safer");
+    if (rewardEvents) {
+      setValue(
+        container.querySelector("#lv-rewards") as HTMLInputElement,
+        rewardEvents
+      );
+    }
+    clickButton(container, "Create website test");
+    await until(
+      () => container.textContent?.includes("Install it on your site") ?? false
+    );
+    return [...container.querySelectorAll("pre")].map(
+      pre => pre.textContent ?? ""
+    );
+  }
+
+  it("hands over a tag that works as pasted when there is no key", async () => {
+    const [tag, serve, conversion] = await createWebsite();
+    // The server used to refuse every request carrying the placeholder,
+    // which left all visitors on the control with nothing recorded.
+    expect(tag).toBe(`<script defer src="${SERVER}/sdk.js"></script>`);
+    // Top-level await is a syntax error outside a module script.
+    expect(serve).toMatch(/^<script type="module">\n[^]*\n<\/script>$/);
+    expect(conversion).toContain("sdk.trackConversion()");
+  });
+
+  it("puts custom reward events on the tag, whose watcher is the page's only one", async () => {
+    const [tag] = await createWebsite("book_demo, start_trial");
+    expect(tag).toContain('data-reward-events="book_demo,start_trial"');
+    // The list is page-wide, so the form says what it does to other tests.
+    expect(document.body.textContent).toContain("replace the defaults for all");
+  });
+
   it("bracket-accesses slots whose keys are not identifiers", async () => {
     const container = render(
       <CreateTest serverUrl={SERVER} defaultType="website" onCreated={ignore} />
@@ -337,7 +376,7 @@ describe("the website flow", () => {
     expect(container.textContent).toContain("test.slots.headline.text");
   });
 
-  it("shows the placeholder key hint when the account has none", async () => {
+  it("says where a key goes, without a placeholder, when the account has none", async () => {
     const container = render(
       <CreateTest serverUrl={SERVER} defaultType="website" onCreated={ignore} />
     );
@@ -346,7 +385,11 @@ describe("the website flow", () => {
     setValue(byLabel(container, "Element 1 variant 2 text"), "B");
     clickButton(container, "Create website test");
     await until(
-      () => container.textContent?.includes("pk_YOUR_PUBLISHABLE_KEY") ?? false
+      () =>
+        container.textContent?.includes(
+          "add data-publishable-key with a key"
+        ) ?? false
     );
+    expect(container.textContent).not.toContain("pk_YOUR");
   });
 });
