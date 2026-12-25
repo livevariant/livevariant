@@ -142,7 +142,7 @@ export function WebsiteTestForm(props: CreateTestProps) {
           </Field>
         )}
         <Snippet
-          intro="The tag, once, in <head> (or as a Google Tag Manager Custom HTML tag with 'Support document.write' ticked). It carries the page config:"
+          intro="The tag, once, directly in the page's <head>. Not through Google Tag Manager: it would arrive after the next snippet has run, and the test would not start."
           code={`<script defer ${attributes.join("\n        ")}></script>`}
         />
         <Snippet
