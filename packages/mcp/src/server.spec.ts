@@ -33,6 +33,77 @@ async function connect(fetchImpl?: typeof globalThis.fetch) {
 const A = "https://cdn.example.com/a.jpg";
 const B = "https://cdn.example.com/b.jpg";
 
+describe("the MCP server's origins", () => {
+  async function build(options: Parameters<typeof createServer>[0]) {
+    const server = createServer(options);
+    const client = new Client({ name: "test", version: "0" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(b), client.connect(a)]);
+    const built = await client.callTool({
+      name: "build_test",
+      arguments: { variants: [{ url: A }, { url: B }] }
+    });
+    return {
+      client,
+      out: built.structuredContent as {
+        config: string;
+        statsSecret: string;
+        urls: { serve: string; manage: string };
+      }
+    };
+  }
+
+  it("hands out a results link on the domain that serves the dashboard", async () => {
+    // Both links were once made from the serving domain, whose copy of the
+    // results page has no sign-in, so the test could not be claimed there.
+    const { out } = await build({});
+    expect(out.urls.serve).toBe(`https://livevariant.link/s/${out.config}`);
+    expect(out.urls.manage).toContain("https://livevariant.com/manage/");
+  });
+
+  it("names the tag on the same domain as the links it has to decorate", async () => {
+    // The tag only swaps in images whose URL is on the tag's own origin, so
+    // a .com tag beside .link images leaves them blank.
+    const { client } = await build({});
+    const { resources } = await client.listResources();
+    const skill = resources.find(r => r.name === "skill")!;
+    const read = await client.readResource({ uri: skill.uri });
+    const text = (read.contents[0] as { text: string }).text;
+    expect(text).toContain("https://livevariant.link/sdk.js");
+    expect(text).not.toContain("https://livevariant.com/sdk.js");
+    expect(text).toContain("https://livevariant.com/api/v1/");
+  });
+
+  it("reads results from either hosted domain, and asks only the dashboard", async () => {
+    const calls: string[] = [];
+    const { client, out } = await build({
+      fetch: (async (url: string) => {
+        calls.push(String(url));
+        return new Response("{}", { status: 401 });
+      }) as unknown as typeof globalThis.fetch
+    });
+    for (const test of [out.urls.manage, out.urls.serve]) {
+      const result = await client.callTool({
+        name: "get_stats",
+        arguments: { test, statsSecret: out.statsSecret }
+      });
+      expect(JSON.stringify(result.content)).toContain(
+        "rejected that stats secret"
+      );
+    }
+    expect(calls).toHaveLength(2);
+    for (const url of calls) {
+      expect(url).toContain("https://livevariant.com/stats/");
+    }
+  });
+
+  it("uses one origin for everything when a self-hoster names one", async () => {
+    const { out } = await build({ serverUrl: "https://ab.internal" });
+    expect(out.urls.serve).toBe(`https://ab.internal/s/${out.config}`);
+    expect(out.urls.manage).toContain("https://ab.internal/manage/");
+  });
+});
+
 describe("the MCP server", () => {
   it("reports the package's real version in the handshake", async () => {
     // Hardcoded, this said 0.0.1 forever while releases moved all five

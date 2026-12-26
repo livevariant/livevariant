@@ -196,6 +196,43 @@ describe("the tool API", () => {
     expect(out.urls.manage).toContain("https://ab.internal/manage/");
   });
 
+  it("splits the domains the same way over /mcp", async () => {
+    // REST passed the serving domain on and /mcp dropped it, so an agent got
+    // visitor links on the dashboard's domain, and get_stats refused the
+    // deployment's own serving links as untrusted.
+    const split = createApp({
+      store: new MemoryStore(),
+      rng: mulberry32(1),
+      serveUrl: "https://livevariant.link"
+    });
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const res = await split.request("https://livevariant.com/mcp", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream"
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name, arguments: args }
+        })
+      });
+      return ((await res.json()) as Record<string, any>).result;
+    };
+    const out = (
+      await call("build_test", { variants: [{ url: A }, { url: B }] })
+    ).structuredContent;
+    expect(out.urls.serve).toBe(`https://livevariant.link/s/${out.config}`);
+    expect(out.urls.manage).toContain("https://livevariant.com/manage/");
+    const stats = await call("get_stats", {
+      test: out.urls.serve,
+      statsSecret: out.statsSecret
+    });
+    expect(stats.isError).toBeFalsy();
+  });
+
   it("puts visitor links on the serving domain when there is one", async () => {
     // The only thing a separate serving domain changes is where visitors
     // are sent; the creator still manages the test where they found it.
@@ -394,6 +431,20 @@ describe("agent discovery routes", () => {
     expect(full).toContain("https://main.example/api/v1/");
     expect(full).toContain("https://serve.example/sdk.js");
     expect(full).not.toContain("https://main.example/sdk.js");
+    // The skill on its own keeps the split too, and its digest follows.
+    const skill = await (
+      await twoDomain.request(
+        "https://main.example/skills/livevariant/SKILL.md"
+      )
+    ).text();
+    expect(skill).toContain("https://serve.example/sdk.js");
+    expect(skill).not.toContain("https://main.example/sdk.js");
+    const index = (await (
+      await twoDomain.request(
+        "https://main.example/.well-known/agent-skills/index.json"
+      )
+    ).json()) as { skills: { digest: string }[] };
+    expect(index.skills[0].digest).toBe(`sha256:${await sha256Hex(skill)}`);
   });
 
   it("serves llms.txt and the skill, rendered for this origin", async () => {

@@ -97,7 +97,7 @@ config: both parse to the same config and hash to the same testId. This is the
 zero-tooling tier: no MCP, no SDK, no account, just a URL you compose.
 
 ```
-https://livevariant.com/s?v=https://cdn.you.com/hero-a.jpg&v=https://cdn.you.com/hero-b.jpg
+https://livevariant.link/s?v=https://cdn.you.com/hero-a.jpg&v=https://cdn.you.com/hero-b.jpg
        &vn=warm&vn=cool&n=March%20hero&kh=<statsKeyHash>&id={{recipient_id}}&auto=0
 ```
 
@@ -271,7 +271,7 @@ loop yourself instead of handing snippets to a human:
 1. `build_test` with `text` (or `html`/`md`) variants; keep the returned
    `config` (the encoded string).
 2. Put the tag in `<head>` once:
-   `<script defer src="https://livevariant.com/sdk.js" data-publishable-key="pk_..."></script>`
+   `<script defer src="https://livevariant.link/sdk.js" data-publishable-key="pk_..."></script>`
    The tag sets the page config (`window.livevariant = { config, sdk }`),
    auto-tracks conversions from existing GA events, and upgrades any
    LiveVariant image/click URLs on the page with the visitor's identity. The
@@ -292,7 +292,7 @@ loop yourself instead of handing snippets to a human:
    for a tag-manager-loaded tag on its own, so load order is not your
    problem.
 4. Image tests on a page: prefer
-   `<img data-lv-src="https://livevariant.com/s/<config>">` (the tag fills src with the
+   `<img data-lv-src="https://livevariant.link/s/<config>">` (the tag fills src with the
    identity attached: one fetch, no flicker); a bare `src` also works and is
    upgraded after its first anonymous fetch.
 5. Conversions: GA events matching `rewardEvents` count automatically; call
