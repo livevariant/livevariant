@@ -45,6 +45,9 @@ export const PLUGIN = {
   category: "Business & Operations",
   license: "AGPL-3.0",
   apiUrl: "https://livevariant.com",
+  // The hosted service's campaign-link domain (LV_SERVE_URL). The skill's
+  // tag has to be on it, or it will not decorate the links the tools return.
+  serveUrl: "https://livevariant.link",
   mcpUrl: "https://livevariant.com/mcp",
   // Directory listings ask for these; they describe the HOSTED service
   // the bundled MCP endpoint points at (apps/web/src/pages/Terms.tsx).
@@ -74,8 +77,8 @@ function mcpServersConfig() {
 export function generateSkill() {
   // The single source of truth lives in @livevariant/tools (docs.ts):
   // the same renderer the server serves live at
-  // /skills/livevariant/SKILL.md, here rendered with the hosted URL.
-  return renderSkillMd(PLUGIN.apiUrl);
+  // /skills/livevariant/SKILL.md, here rendered with the hosted URLs.
+  return renderSkillMd(PLUGIN.apiUrl, PLUGIN.serveUrl);
 }
 
 function writeFile(file, contents) {
