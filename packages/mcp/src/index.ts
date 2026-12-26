@@ -29,11 +29,22 @@ export const SERVER_NAME = "livevariant";
  */
 export const SERVER_VERSION: string = packageJson.version;
 
-/** Default public deployment; self-hosters override it. */
-export const DEFAULT_SERVER_URL = "https://livevariant.link";
+/**
+ * Default public deployment; self-hosters override it. The hosted service
+ * runs on two domains: the dashboard, where results are read and tests
+ * are claimed, and the serving domain visitors are sent to.
+ */
+export const DEFAULT_SERVER_URL = "https://livevariant.com";
+export const DEFAULT_SERVE_URL = "https://livevariant.link";
 
 export interface McpServerOptions {
   serverUrl?: string;
+  /**
+   * Origin for the links visitors follow, when it differs from serverUrl.
+   * Defaults to serverUrl, or to the hosted serving domain when no
+   * serverUrl is given either.
+   */
+  serveUrl?: string;
   assetUploadToken?: string;
   fetch?: typeof globalThis.fetch;
   /**
@@ -47,6 +58,10 @@ export interface McpServerOptions {
 export function toolContext(options: McpServerOptions = {}): ToolContext {
   return {
     serverUrl: options.serverUrl ?? DEFAULT_SERVER_URL,
+    // A self-hoster who names one origin gets that origin for everything.
+    serveUrl:
+      options.serveUrl ??
+      (options.serverUrl === undefined ? DEFAULT_SERVE_URL : undefined),
     assetUploadToken: options.assetUploadToken,
     fetch: options.fetch ?? globalThis.fetch,
     accounts: options.accounts

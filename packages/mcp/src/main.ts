@@ -13,7 +13,8 @@ import { createServer, DEFAULT_SERVER_URL } from "./index.js";
  * LIVEVARIANT_ASSET_UPLOAD_TOKEN carries LV_ASSET_UPLOAD_TOKEN for
  * deployments that gate /assets separately.
  */
-const serverUrl = process.env.LIVEVARIANT_SERVER_URL ?? DEFAULT_SERVER_URL;
+const configuredUrl = process.env.LIVEVARIANT_SERVER_URL;
+const serverUrl = configuredUrl ?? DEFAULT_SERVER_URL;
 const apiToken = process.env.LIVEVARIANT_API_TOKEN;
 const assetUploadToken =
   process.env.LIVEVARIANT_ASSET_UPLOAD_TOKEN ??
@@ -42,7 +43,9 @@ const fetchImpl: typeof globalThis.fetch = apiToken
 
 async function main(): Promise<void> {
   const server = createServer({
-    serverUrl,
+    // Undefined, not the default: naming an origin means "use it for
+    // everything", and the hosted service has a second one for serving.
+    serverUrl: configuredUrl,
     assetUploadToken,
     fetch: fetchImpl
   });
