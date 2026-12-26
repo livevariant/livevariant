@@ -431,6 +431,20 @@ describe("agent discovery routes", () => {
     expect(full).toContain("https://main.example/api/v1/");
     expect(full).toContain("https://serve.example/sdk.js");
     expect(full).not.toContain("https://main.example/sdk.js");
+    // The skill on its own keeps the split too, and its digest follows.
+    const skill = await (
+      await twoDomain.request(
+        "https://main.example/skills/livevariant/SKILL.md"
+      )
+    ).text();
+    expect(skill).toContain("https://serve.example/sdk.js");
+    expect(skill).not.toContain("https://main.example/sdk.js");
+    const index = (await (
+      await twoDomain.request(
+        "https://main.example/.well-known/agent-skills/index.json"
+      )
+    ).json()) as { skills: { digest: string }[] };
+    expect(index.skills[0].digest).toBe(`sha256:${await sha256Hex(skill)}`);
   });
 
   it("serves llms.txt and the skill, rendered for this origin", async () => {

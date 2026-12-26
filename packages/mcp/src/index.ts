@@ -188,7 +188,7 @@ export function createServer(options: McpServerOptions = {}): McpServer {
         {
           uri: uri.href,
           mimeType: "text/markdown",
-          text: renderSkillMd(serverUrl)
+          text: renderSkillMd(serverUrl, toolContext(options).serveUrl)
         }
       ]
     })

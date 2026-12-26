@@ -61,6 +61,19 @@ describe("the MCP server's origins", () => {
     expect(out.urls.manage).toContain("https://livevariant.com/manage/");
   });
 
+  it("names the tag on the same domain as the links it has to decorate", async () => {
+    // The tag only swaps in images whose URL is on the tag's own origin, so
+    // a .com tag beside .link images leaves them blank.
+    const { client } = await build({});
+    const { resources } = await client.listResources();
+    const skill = resources.find(r => r.name === "skill")!;
+    const read = await client.readResource({ uri: skill.uri });
+    const text = (read.contents[0] as { text: string }).text;
+    expect(text).toContain("https://livevariant.link/sdk.js");
+    expect(text).not.toContain("https://livevariant.com/sdk.js");
+    expect(text).toContain("https://livevariant.com/api/v1/");
+  });
+
   it("reads results from either hosted domain, and asks only the dashboard", async () => {
     const calls: string[] = [];
     const { client, out } = await build({

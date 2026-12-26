@@ -517,7 +517,11 @@ function skillBody(origin: string, serveOrigin = origin): string {
   ].join("\n");
 }
 
-export function renderSkillMd(apiUrl = "https://livevariant.com"): string {
+/** @param serveUrl As in renderLlmsTxt: the campaign-link domain, if any. */
+export function renderSkillMd(
+  apiUrl = "https://livevariant.com",
+  serveUrl?: string
+): string {
   const origin = apiUrl.replace(/\/+$/, "");
   const frontmatter = [
     `---`,
@@ -527,7 +531,9 @@ export function renderSkillMd(apiUrl = "https://livevariant.com"): string {
     `---`,
     ``
   ].join("\n");
-  return frontmatter + skillBody(origin);
+  return (
+    frontmatter + skillBody(origin, (serveUrl ?? origin).replace(/\/+$/, ""))
+  );
 }
 
 /**
