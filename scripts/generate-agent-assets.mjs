@@ -204,10 +204,7 @@ export function generateAll() {
       {
         name: PLUGIN.name,
         source: { source: "local", path: "./plugins/chatgpt" },
-        // Codex accepts only ON_INSTALL or ON_USE here and refuses the whole
-        // marketplace on anything else. Nothing asks for a sign-in: the
-        // endpoint has none.
-        policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" },
+        policy: { installation: "AVAILABLE", authentication: "NONE" },
         category: PLUGIN.category
       }
     ]
