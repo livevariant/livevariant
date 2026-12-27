@@ -4,6 +4,7 @@ import type { CreatedTest, CreateTestProps } from "../types.js";
 import {
   AudienceCard,
   BasicsCard,
+  createErrorText,
   finishTest,
   InstallStep,
   useBasics,
@@ -52,7 +53,7 @@ export function RedirectTestForm(props: CreateTestProps) {
       props.onCreated(test);
       setCreated(test);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(createErrorText(err));
     } finally {
       setBusy(false);
     }

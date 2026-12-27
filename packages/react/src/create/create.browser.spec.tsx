@@ -130,6 +130,87 @@ describe("the redirect flow", () => {
   });
 });
 
+describe("a config the schema refuses", () => {
+  it("names the variant and the fix instead of printing the issue list", async () => {
+    const created: CreatedTest[] = [];
+    const container = render(
+      <CreateTest
+        serverUrl={SERVER}
+        defaultType="redirect"
+        onCreated={t => created.push(t)}
+      />
+    );
+    await until(
+      () => container.textContent?.includes("Destination pages") ?? false
+    );
+    setValue(
+      byLabel(container, "Variant 1 destination URL"),
+      "https://example.com/a"
+    );
+    // What people type: the address without its scheme.
+    setValue(byLabel(container, "Variant 2 destination URL"), "example.com/b");
+    clickButton(container, "Create redirect test");
+    await until(() => container.querySelector('[role="alert"]') !== null);
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "Variant 2: the destination needs a full address, starting with https://"
+    );
+    expect(created).toHaveLength(0);
+
+    // Correcting the field creates the test and clears the message.
+    setValue(
+      byLabel(container, "Variant 2 destination URL"),
+      "https://example.com/b"
+    );
+    clickButton(container, "Create redirect test");
+    await until(() => created.length > 0);
+  });
+
+  it("keeps the schema's own sentence for a rule about content", async () => {
+    const container = render(
+      <CreateTest serverUrl={SERVER} defaultType="email" onCreated={ignore} />
+    );
+    await until(
+      () => container.textContent?.includes("Image variants") ?? false
+    );
+    clickButton(container, "Create email test");
+    await until(() => container.querySelector('[role="alert"]') !== null);
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "Hero, variant 1: variant must define url, image, html, md or text; " +
+        "Hero, variant 2: variant must define url, image, html, md or text"
+    );
+  });
+
+  it("tells an email variant's two addresses apart when both are wrong", async () => {
+    const container = render(
+      <CreateTest serverUrl={SERVER} defaultType="email" onCreated={ignore} />
+    );
+    await until(
+      () => container.textContent?.includes("Image variants") ?? false
+    );
+    setValue(
+      byLabel(container, "Element 1 variant 1 image URL"),
+      "cdn.example/a.png"
+    );
+    setValue(
+      byLabel(container, "Element 1 variant 1 click destination"),
+      "example.com/a"
+    );
+    setValue(
+      byLabel(container, "Element 1 variant 2 image URL"),
+      "https://cdn.example/b.png"
+    );
+    clickButton(container, "Create email test");
+    await until(() => container.querySelector('[role="alert"]') !== null);
+    const text = container.querySelector('[role="alert"]')?.textContent;
+    expect(text).toContain(
+      "Hero, variant 1: the image needs a full address, starting with https://"
+    );
+    expect(text).toContain(
+      "Hero, variant 1: the destination needs a full address, starting with https://"
+    );
+  });
+});
+
 describe("the email flow", () => {
   it("creates from image variants and hands over email-safe links", async () => {
     const created: CreatedTest[] = [];
