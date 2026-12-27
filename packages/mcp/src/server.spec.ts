@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { TOOLS } from "@livevariant/tools";
-import { createServer } from "./index.js";
+import { createServer, readServerUrl } from "./index.js";
 import pkg from "@livevariant/mcp/package.json" with { type: "json" };
 
 /**
@@ -32,6 +32,35 @@ async function connect(fetchImpl?: typeof globalThis.fetch) {
 
 const A = "https://cdn.example.com/a.jpg";
 const B = "https://cdn.example.com/b.jpg";
+
+describe("LIVEVARIANT_SERVER_URL", () => {
+  it("counts an empty value as unset", () => {
+    expect(readServerUrl(undefined)).toBeUndefined();
+    expect(readServerUrl("")).toBeUndefined();
+    expect(readServerUrl("  ")).toBeUndefined();
+  });
+
+  it("refuses the placeholders directories print, and says what to do", () => {
+    for (const value of [
+      "YOUR_LIVEVARIANT_SERVER_URL",
+      "<your-livevariant-server-url>",
+      "ab.example.com",
+      "localhost:8787",
+      "https://"
+    ]) {
+      expect(() => readServerUrl(value)).toThrow(/Remove it to use the hosted/);
+    }
+  });
+
+  it("keeps a real address", () => {
+    expect(readServerUrl("https://ab.example.com")).toBe(
+      "https://ab.example.com"
+    );
+    expect(readServerUrl("http://localhost:8787")).toBe(
+      "http://localhost:8787"
+    );
+  });
+});
 
 describe("the MCP server's origins", () => {
   async function build(options: Parameters<typeof createServer>[0]) {
