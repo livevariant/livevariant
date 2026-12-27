@@ -412,7 +412,7 @@ supports):
   `/plugin install livevariant@livevariant`.
 - **Codex plugin**, the same bundle for Codex:
   `codex plugin marketplace add livevariant/livevariant` then
-  `codex plugin add livevariant/livevariant`.
+  `codex plugin add livevariant@livevariant`.
 - **Hosted MCP server**, nothing to run and no auth: add
   `https://livevariant.com/mcp` (streamable HTTP) to the client's MCP configuration.
 - **Local MCP server** over stdio: `npx -y @livevariant/mcp` (point it
