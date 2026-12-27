@@ -232,7 +232,7 @@ export function createErrorText(err: unknown): string {
     const subject =
       field === "image"
         ? "the image needs"
-        : field === "url"
+        : field === "url" || field === "redirectUrl"
           ? "the destination needs"
           : field === undefined
             ? "needs"
