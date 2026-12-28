@@ -210,7 +210,7 @@ can recover it later, including us. Keep it.
 ## Own your tests (optional)
 
 No account is ever required, but on [livevariant.com](https://livevariant.com)
-you can create one (email link or Google) and it buys three things:
+you can create one (password or email link) and it buys three things:
 
 - **Claiming.** Open any manage link while signed in and click "Add to
   my account": the stats key behind it is claimed to you, nobody else
