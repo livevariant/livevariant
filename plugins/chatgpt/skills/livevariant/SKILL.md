@@ -246,6 +246,12 @@ Email is where this is most useful and most easily got wrong.
   Without it every recipient shares one URL, the provider caches a single
   fetch, everyone sees the same variant, and the campaign records nothing
   (an id-less proxy fetch is served but never counted).
+- **Check that the tag is filled in before the real send.** Left unfilled
+  (`id={{recipient_id}}` sent as is), it gives the whole list one id: every
+  reader gets the same variant, and the stats show a single reader, often at
+  100%. Nothing warns about it. Mailchimp and Kit do not fill contact tags in
+  test emails, so use their preview as a specific contact, or a send to a
+  segment holding only the sender.
 - **Use the `auto=0` links.** Anything reaching an inbox is fetched by the
   mail provider or a link scanner, not the reader, so location and device
   derived from the connection describe a datacenter. `build_test` returns
