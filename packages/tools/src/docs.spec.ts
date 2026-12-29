@@ -133,6 +133,7 @@ describe("the agent docs source", () => {
     expect(skill).toContain("/plugin marketplace add livevariant/livevariant");
     expect(skill).toContain("/plugin install livevariant@livevariant");
     expect(skill).toContain("codex plugin marketplace add");
+    expect(skill).toContain("codex plugin add livevariant@livevariant");
     expect(skill).toContain("https://self.example/mcp");
     expect(skill).toContain("npx -y @livevariant/mcp");
     expect(skill).toContain("npx skills add livevariant/livevariant");

@@ -99,7 +99,7 @@ Codex plugin:
 
 ```bash
 codex plugin marketplace add livevariant/livevariant
-codex plugin add livevariant/livevariant
+codex plugin add livevariant@livevariant
 ```
 
 Any other agent: MCP hosted at `https://livevariant.com/mcp`, stdio via
@@ -186,6 +186,11 @@ unreachable, visitors get your control and nothing breaks. The headline
 on [livevariant.com](https://livevariant.com) runs exactly this way; the
 page shows its own snippet.
 
+This config has no stats key, so the test learns but nobody can read its
+results. To read them, build the test with the
+[builder](https://livevariant.com/builder) or `build_test` and pass the
+config string you get back to `createTest`.
+
 ## Read your results
 
 Building a test (through the builder or `build_test`) shows the stats
@@ -205,7 +210,7 @@ can recover it later, including us. Keep it.
 ## Own your tests (optional)
 
 No account is ever required, but on [livevariant.com](https://livevariant.com)
-you can create one (email link or Google) and it buys three things:
+you can create one (password or email link) and it buys three things:
 
 - **Claiming.** Open any manage link while signed in and click "Add to
   my account": the stats key behind it is claimed to you, nobody else

@@ -84,7 +84,7 @@ const TYPES: {
     type: "redirect",
     title: "Page redirect test",
     description:
-      "Variants are destination pages. One link 302s each visitor to their assigned page. Perfect for ads, bio links and QR codes."
+      "Variants are destination pages. One link 302s each visitor to their assigned page. Perfect for social posts, bio links and QR codes."
   },
   {
     type: "website",

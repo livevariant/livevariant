@@ -132,7 +132,7 @@ export function InstallCard({ onConvert }: { onConvert?: () => void }) {
               onCopied={onConvert}
             />
             <CommandRow
-              command="codex plugin add livevariant/livevariant"
+              command="codex plugin add livevariant@livevariant"
               onCopied={onConvert}
             />
             <p className="text-sm text-muted-foreground">
