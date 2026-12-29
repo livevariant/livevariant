@@ -29,11 +29,44 @@ export const SERVER_NAME = "livevariant";
  */
 export const SERVER_VERSION: string = packageJson.version;
 
-/** Default public deployment; self-hosters override it. */
-export const DEFAULT_SERVER_URL = "https://livevariant.link";
+/**
+ * Default public deployment; self-hosters override it. The hosted service
+ * runs on two domains: the dashboard, where results are read and tests
+ * are claimed, and the serving domain visitors are sent to.
+ */
+export const DEFAULT_SERVER_URL = "https://livevariant.com";
+export const DEFAULT_SERVE_URL = "https://livevariant.link";
+
+/**
+ * Reads LIVEVARIANT_SERVER_URL. Empty counts as unset. Anything that is not
+ * a web address is refused: directories print this variable with a
+ * placeholder ("YOUR_LIVEVARIANT_SERVER_URL"), and pasted as printed it
+ * used to end up in every link build_test returned, with no error. It does
+ * not fall back to the hosted service, because a self-hoster's typo would
+ * then send their tests to somebody else's server.
+ */
+export function readServerUrl(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed) return undefined;
+  if (!/^https?:\/\//i.test(trimmed) || !URL.canParse(trimmed)) {
+    throw new Error(
+      `LIVEVARIANT_SERVER_URL is "${trimmed}", which is not a web address. ` +
+        "Remove it to use the hosted service (no account or API key " +
+        "needed), or set it to your own deployment, such as " +
+        "https://ab.example.com."
+    );
+  }
+  return trimmed;
+}
 
 export interface McpServerOptions {
   serverUrl?: string;
+  /**
+   * Origin for the links visitors follow, when it differs from serverUrl.
+   * Defaults to serverUrl, or to the hosted serving domain when no
+   * serverUrl is given either.
+   */
+  serveUrl?: string;
   assetUploadToken?: string;
   fetch?: typeof globalThis.fetch;
   /**
@@ -47,6 +80,10 @@ export interface McpServerOptions {
 export function toolContext(options: McpServerOptions = {}): ToolContext {
   return {
     serverUrl: options.serverUrl ?? DEFAULT_SERVER_URL,
+    // A self-hoster who names one origin gets that origin for everything.
+    serveUrl:
+      options.serveUrl ??
+      (options.serverUrl === undefined ? DEFAULT_SERVE_URL : undefined),
     assetUploadToken: options.assetUploadToken,
     fetch: options.fetch ?? globalThis.fetch,
     accounts: options.accounts
@@ -173,7 +210,7 @@ export function createServer(options: McpServerOptions = {}): McpServer {
         {
           uri: uri.href,
           mimeType: "text/markdown",
-          text: renderSkillMd(serverUrl)
+          text: renderSkillMd(serverUrl, toolContext(options).serveUrl)
         }
       ]
     })

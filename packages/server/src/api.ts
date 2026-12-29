@@ -287,7 +287,7 @@ export function createApi(options: ApiOptions): Hono {
     })
   );
   app.get("/skills/livevariant/SKILL.md", c =>
-    c.text(renderSkillMd(baseOf(c.req.url)), 200, {
+    c.text(renderSkillMd(baseOf(c.req.url), serveUrl), 200, {
       "content-type": "text/markdown; charset=utf-8"
     })
   );
@@ -378,7 +378,7 @@ export function createApi(options: ApiOptions): Hono {
   // origin, so it can never drift from the content.
   app.get("/.well-known/agent-skills/index.json", async c => {
     const base = baseOf(c.req.url);
-    const digest = await sha256Hex(renderSkillMd(base));
+    const digest = await sha256Hex(renderSkillMd(base, serveUrl));
     return c.json({
       $schema: "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
       skills: [

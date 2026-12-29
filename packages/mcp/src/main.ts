@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { createServer, DEFAULT_SERVER_URL } from "./index.js";
+import { createServer, DEFAULT_SERVER_URL, readServerUrl } from "./index.js";
 
 /**
  * stdio entry point. Nothing may be written to stdout except protocol
@@ -13,7 +13,8 @@ import { createServer, DEFAULT_SERVER_URL } from "./index.js";
  * LIVEVARIANT_ASSET_UPLOAD_TOKEN carries LV_ASSET_UPLOAD_TOKEN for
  * deployments that gate /assets separately.
  */
-const serverUrl = process.env.LIVEVARIANT_SERVER_URL ?? DEFAULT_SERVER_URL;
+const configuredUrl = serverUrlOrExit();
+const serverUrl = configuredUrl ?? DEFAULT_SERVER_URL;
 const apiToken = process.env.LIVEVARIANT_API_TOKEN;
 const assetUploadToken =
   process.env.LIVEVARIANT_ASSET_UPLOAD_TOKEN ??
@@ -40,9 +41,21 @@ const fetchImpl: typeof globalThis.fetch = apiToken
     }
   : globalThis.fetch;
 
+function serverUrlOrExit(): string | undefined {
+  try {
+    return readServerUrl(process.env.LIVEVARIANT_SERVER_URL);
+  } catch (err) {
+    // The message alone: a stack trace would bury the one line that helps.
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  }
+}
+
 async function main(): Promise<void> {
   const server = createServer({
-    serverUrl,
+    // Undefined, not the default: naming an origin means "use it for
+    // everything", and the hosted service has a second one for serving.
+    serverUrl: configuredUrl,
     assetUploadToken,
     fetch: fetchImpl
   });
