@@ -269,7 +269,9 @@ You are often the same agent that edits the site's code, so run the whole
 loop yourself instead of handing snippets to a human:
 
 1. `build_test` with `text` (or `html`/`md`) variants; keep the returned
-   `config` (the encoded string).
+   `config` (the encoded string). The response's `sdkSnippet` has steps
+   2 and 3 pre-filled for this exact test. There is no serve URL: a
+   redirect cannot carry inline content.
 2. Put the tag in `<head>` once:
    `<script defer src="https://livevariant.com/sdk.js" data-publishable-key="pk_..."></script>`
    The tag sets the page config (`window.livevariant = { config, sdk }`),
@@ -282,9 +284,31 @@ loop yourself instead of handing snippets to a human:
    included), never a lookalike rebuilt from slots:
 
    ```js
-   const test = await window.livevariant.sdk.createTest("<encoded>");
-   document.querySelector("#headline").textContent = test.slots.headline.text;
+   // inside <script type="module">, which runs after the tag
+   try {
+     const test = await window.livevariant.sdk.createTest("<encoded>");
+     document.querySelector("#headline").textContent = test.slots.headline.text;
+   } finally {
+     document.documentElement.classList.remove("lv-pending");
+   }
    ```
+
+   Hide the tested elements until then, or every visitor assigned a
+   non-default variant reads the default first and watches it flip
+   (`createTest` takes a round trip: measured at ~0.4 s warm, ~1.4 s
+   cold). Before the tag, in `<head>`: a style that hides ONLY the
+   tested selectors while `<html>` carries `lv-pending`, an inline
+   script that adds the class (before first paint) and removes it after
+   2 s regardless (1 s proved too short: the failsafe fired, then the
+   swap flipped the page anyway); the `finally` above removes it as soon
+   as the swap has run, or failed. `sdkSnippet` carries all of this.
+
+   `md` variants come back from `createTest` as markdown source: the SDK
+   does not render it, and the page's renderer is not ours to know. A
+   test with markdown variants gets a `renderMarkdown` placeholder in
+   `sdkSnippet` that shows the source as text; point it at the page's
+   own renderer (`marked.parse`, `markdownit().render`, ...) before the
+   test goes live, or use `html` variants and skip the renderer.
 
    Bundled apps use `npm i @livevariant/sdk` and the same call
    (`createTest("<encoded>")`); with the tag on the page no options are
