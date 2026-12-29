@@ -164,4 +164,10 @@ describe("the parameter table matches the identity hash", () => {
       expect(row(identity), `${identity} is in the identity hash`).toBe("yes");
     }
   });
+
+  it("shows no placeholder publishable key in the website tag", () => {
+    // Copied as printed, "pk_..." made /choose answer 400 and gave every
+    // visitor the default variant.
+    expect(renderSkillMd()).not.toContain('data-publishable-key="');
+  });
 });
