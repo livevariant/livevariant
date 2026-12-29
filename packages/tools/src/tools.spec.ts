@@ -22,6 +22,13 @@ const noFetch: typeof globalThis.fetch = () => {
 };
 const ctx = { serverUrl: "https://livevariant.link", fetch: noFetch };
 
+/** The code an sdkSnippet runs, without the script element around it. */
+function moduleBody(snippet = ""): string {
+  const body = /<script type="module">\n([\s\S]*)\n<\/script>$/.exec(snippet);
+  if (!body) throw new Error("the snippet has no module script");
+  return body[1];
+}
+
 async function twoVariantTest() {
   return buildTest.handler({ variants: [{ url: A }, { url: B }] }, ctx);
 }
@@ -286,7 +293,7 @@ describe("build_test", () => {
     );
     // The whole thing parses as a script body, so no branch can have
     // swallowed the next slot's line.
-    const body = lines.slice(lines.indexOf("") + 1).join("\n");
+    const body = moduleBody(out.sdkSnippet);
     expect(() => new Function(`(async () => {${body}})`)).not.toThrow();
     // A uniform slot keeps the one-line form.
     const uniform = await buildTest.handler(
@@ -319,7 +326,7 @@ describe("build_test", () => {
     expect(lines).toContain(
       'document.querySelector("#headline").innerHTML = renderMarkdown(test.slots.headline.md);'
     );
-    const body = lines.slice(lines.indexOf("") + 1).join("\n");
+    const body = moduleBody(out.sdkSnippet);
     const run = async (slots: Record<string, unknown>) => {
       const els: Record<string, { textContent?: string; innerHTML?: string }> =
         { "#headline": {}, "#aside-note": {} };
@@ -355,6 +362,19 @@ describe("build_test", () => {
     expect(text["#aside-note"].innerHTML).toBeUndefined();
   });
 
+  it("returns a snippet that is all markup, so pasting it prints nothing", async () => {
+    const out = await buildTest.handler(
+      { slots: { headline: [{ markdown: "# A" }, { text: "B" }] } },
+      ctx
+    );
+    const outside = (out.sdkSnippet ?? "")
+      .replace(/<style>[\s\S]*?<\/style>/g, "")
+      .replace(/<script[^>]*>[\s\S]*?<\/script>/g, "");
+    expect(outside.trim()).toBe("");
+    // No key given, so no key attribute: the server refuses a made-up one.
+    expect(out.sdkSnippet).not.toContain("data-publishable-key");
+  });
+
   it("cloaks the tested elements until the swap, and never past a failure", async () => {
     // The naive install paints the default, then flips it for every
     // visitor assigned another variant (#84). The snippet hides only
@@ -369,7 +389,8 @@ describe("build_test", () => {
       },
       ctx
     );
-    const [head, body] = (out.sdkSnippet ?? "").split("\n\n");
+    const [head] = (out.sdkSnippet ?? "").split("\n\n");
+    const body = moduleBody(out.sdkSnippet);
     expect(head).toContain(
       "<style>html.lv-pending #aside-note, html.lv-pending #headline { visibility: hidden; }</style>"
     );

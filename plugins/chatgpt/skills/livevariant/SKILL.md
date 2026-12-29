@@ -50,7 +50,7 @@ shape decides which variant fields you fill and which URLs you hand out.
 | ------------------- | ---------------- | ---------------------------------------------------------------------------- |
 | **Email / image**   | `image` (+ optional `url` click destination) | The `serveNoAutoContext` URL in an `<img>`, the `clickNoAutoContext` URL around it, the pixel for conversions |
 | **Page redirect**   | `url` per variant | ONE serve URL that 302s each visitor to their sticky page; ideal for ads, bio links, QR codes |
-| **Website content** | `text` / `html` / `md` | The encoded config, served on the page through the SDK or the tag: `build_test` returns the install as `sdkSnippet` and no serve URL, since a redirect cannot carry inline content (see "Running a test on a website") |
+| **Website content** | `text` / `html` / `md` | The encoded config, served on the page through the SDK or the tag (see "Running a test on a website") |
 
 Mixing fields is allowed (a variant with both `image` and `url` serves the
 image and clicks through to the url), but keep one shape per test unless you
@@ -270,7 +270,8 @@ loop yourself instead of handing snippets to a human:
 
 1. `build_test` with `text` (or `html`/`md`) variants; keep the returned
    `config` (the encoded string). The response's `sdkSnippet` has steps
-   2 and 3 pre-filled for this exact test.
+   2 and 3 pre-filled for this exact test. There is no serve URL: a
+   redirect cannot carry inline content.
 2. Put the tag in `<head>` once:
    `<script defer src="https://livevariant.com/sdk.js" data-publishable-key="pk_..."></script>`
    The tag sets the page config (`window.livevariant = { config, sdk }`),
@@ -283,6 +284,7 @@ loop yourself instead of handing snippets to a human:
    included), never a lookalike rebuilt from slots:
 
    ```js
+   // inside <script type="module">, which runs after the tag
    try {
      const test = await window.livevariant.sdk.createTest("<encoded>");
      document.querySelector("#headline").textContent = test.slots.headline.text;
@@ -290,12 +292,6 @@ loop yourself instead of handing snippets to a human:
      document.documentElement.classList.remove("lv-pending");
    }
    ```
-
-   Bundled apps use `npm i @livevariant/sdk` and the same call
-   (`createTest("<encoded>")`); with the tag on the page no options are
-   needed, and without it pass `{ serverUrl }`. `createTest` waits briefly
-   for a tag-manager-loaded tag on its own, so load order is not your
-   problem.
 
    Hide the tested elements until then, or every visitor assigned a
    non-default variant reads the default first and watches it flip
@@ -313,6 +309,12 @@ loop yourself instead of handing snippets to a human:
    `sdkSnippet` that shows the source as text; point it at the page's
    own renderer (`marked.parse`, `markdownit().render`, ...) before the
    test goes live, or use `html` variants and skip the renderer.
+
+   Bundled apps use `npm i @livevariant/sdk` and the same call
+   (`createTest("<encoded>")`); with the tag on the page no options are
+   needed, and without it pass `{ serverUrl }`. `createTest` waits briefly
+   for a tag-manager-loaded tag on its own, so load order is not your
+   problem.
 4. Image tests on a page: prefer
    `<img data-lv-src="https://livevariant.com/s/<config>">` (the tag fills src with the
    identity attached: one fetch, no flicker); a bare `src` also works and is

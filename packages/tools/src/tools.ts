@@ -272,13 +272,18 @@ function sdkSnippet(
     `<script>document.documentElement.classList.add("lv-pending"); setTimeout(function () { ${uncloak}; }, ${CLOAK_TIMEOUT_MS});</script>`,
     `<script defer src="${serveOrigin}/sdk.js"${key}></script>`,
     ``,
+    // A module, because the body awaits, and because it then runs after
+    // the deferred tag. Without this wrapper a pasted snippet prints its
+    // own code on the page and the test never starts.
+    `<script type="module">`,
     ...markdown,
     `try {`,
     `  const test = await window.livevariant.sdk.createTest("${encoded}");`,
     ...render.map(line => `  ${line}`),
     `} finally {`,
     `  ${uncloak};`,
-    `}`
+    `}`,
+    `</script>`
   ].join("\n");
 }
 
