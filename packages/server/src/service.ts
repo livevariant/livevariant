@@ -216,6 +216,21 @@ function exclusionsFrom(policy: TestPolicy): ExclusionPolicy {
   };
 }
 
+export interface AssignMeta {
+  /** Sender's SDK version, stored on the record. */
+  sdk?: string;
+  /** Answer from the stored assignment if there is one; record nothing. */
+  readOnly?: boolean;
+}
+
+export interface AssignResult {
+  cell: number;
+  /** This call created the assignment. */
+  created: boolean;
+  /** The visitor has a stored assignment, and `cell` is it. */
+  stored: boolean;
+}
+
 /**
  * The whole-operation surface the HTTP layer talks to. TestService is the
  * in-process implementation over a StateStore; the Cloudflare deployment
@@ -227,8 +242,8 @@ export interface TestBackend {
   assign(
     params: ServingParams,
     identity: RequestIdentity,
-    meta?: { sdk?: string }
-  ): Promise<{ cell: number; created: boolean }>;
+    meta?: AssignMeta
+  ): Promise<AssignResult>;
   /**
    * Region rides along because reward is deliberately config-free: the
    * SDK, the pixel and the handoff know it, and without it an "eu"
@@ -313,13 +328,13 @@ export class TestService implements TestBackend {
   async assign(
     params: ServingParams,
     identity: RequestIdentity,
-    meta?: { sdk?: string }
-  ): Promise<{ cell: number; created: boolean }> {
+    meta?: AssignMeta
+  ): Promise<AssignResult> {
     const { idHash } = identity;
     if (idHash) {
       const existing = await this.store.getAssignment(params.testId, idHash);
       if (existing) {
-        return { cell: existing.cell, created: false };
+        return { cell: existing.cell, created: false, stored: true };
       }
     }
 
@@ -332,13 +347,14 @@ export class TestService implements TestBackend {
       identity.featIdx,
       this.rng,
       params.noise,
-      idHash ? PROPENSITY_DRAWS : 0
+      idHash && !meta?.readOnly ? PROPENSITY_DRAWS : 0
     );
 
-    if (!idHash) {
+    if (!idHash || meta?.readOnly) {
       // Anonymous traffic gets a choice but no record: it can never be
       // rewarded, so counting its pulls would only dilute the estimates.
-      return { cell, created: false };
+      // A read-only question leaves no record either.
+      return { cell, created: false, stored: false };
     }
 
     const rec: AssignmentRecord = {
@@ -365,10 +381,10 @@ export class TestService implements TestBackend {
     if (!result.created) {
       // Lost a same-id race; the winner's cell is authoritative and the
       // winner's request already updated the cache.
-      return { cell: result.rec.cell, created: false };
+      return { cell: result.rec.cell, created: false, stored: true };
     }
     await this.recordPull(params, rec);
-    return { cell, created: true };
+    return { cell, created: true, stored: true };
   }
 
   /**

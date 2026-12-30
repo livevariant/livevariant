@@ -10,6 +10,8 @@ export {
   type CombinationStats,
   type RequestIdentity,
   type ServingParams,
+  type AssignMeta,
+  type AssignResult,
   type TestBackend,
   type TestStats,
   type VariantStats

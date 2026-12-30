@@ -120,6 +120,35 @@ describe("the deployed Worker", () => {
     expect(seen.size).toBe(1);
   }, 60_000);
 
+  it("answers HEAD like GET, through the Durable Object", async () => {
+    const built = (await (
+      await harness.fetch(`${ORIGIN}/api/v1/build-test`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "head",
+          variants: [
+            { url: "https://example.com/a" },
+            { url: "https://example.com/b" }
+          ]
+        })
+      })
+    ).json()) as { urls: Record<string, string> };
+
+    for (let i = 0; i < 8; i++) {
+      const url = `${built.urls.serve}?id=reader${i}`;
+      const ask = (method: string) =>
+        harness.fetch(url, { method, redirect: "manual" });
+      // Before the first GET there is no identity to hand on.
+      const fresh = await ask("HEAD");
+      expect(fresh.status).toBe(302);
+      expect(fresh.headers.get("location")).not.toContain("_lvid");
+      const get = await ask("GET");
+      const head = await ask("HEAD");
+      expect(head.headers.get("location")).toBe(get.headers.get("location"));
+    }
+  }, 60_000);
+
   it("speaks MCP over HTTP", async () => {
     const res = await harness.fetch(`${ORIGIN}/mcp`, {
       method: "POST",

@@ -17,6 +17,8 @@ import {
   type RequestIdentity,
   type ServingParams,
   type StateStore,
+  type AssignMeta,
+  type AssignResult,
   type TestBackend,
   type TestPolicy,
   type TestShape
@@ -117,8 +119,8 @@ export class TestStateDO extends DurableObject {
   assign(
     params: ServingParams,
     identity: RequestIdentity,
-    meta?: { sdk?: string }
-  ): Promise<{ cell: number; created: boolean }> {
+    meta?: AssignMeta
+  ): Promise<AssignResult> {
     return this.service(params.testId).assign(params, identity, meta);
   }
 
@@ -300,11 +302,7 @@ class DurableObjectBackend implements TestBackend {
     );
   }
 
-  assign(
-    params: ServingParams,
-    identity: RequestIdentity,
-    meta?: { sdk?: string }
-  ) {
+  assign(params: ServingParams, identity: RequestIdentity, meta?: AssignMeta) {
     return this.stub(params.testId, params.region).assign(
       params,
       identity,

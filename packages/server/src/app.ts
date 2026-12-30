@@ -674,11 +674,6 @@ export function createApp(options: AppOptions): Hono {
     },
     testId: string
   ): Promise<{ idHash: string | null; setCookie?: string }> {
-    // HEAD asks where a link goes, not to follow it (link checkers, mail
-    // scanners). Answer it, but as nobody: no assignment, no conversion.
-    if (c.req.raw.method === "HEAD") {
-      return { idHash: null };
-    }
     const raw = c.req.query("id");
     if (raw) {
       return { idHash: await externalIdHash(testId, raw) };
@@ -697,6 +692,10 @@ export function createApp(options: AppOptions): Hono {
     const existing = (c.req.header("cookie") ?? "").match(
       /(?:^|;\s*)lv_uid=([A-Za-z0-9-]{8,64})/
     )?.[1];
+    // Asking where a link goes (see isHead) is no reason for a cookie.
+    if (!existing && isHead(c)) {
+      return { idHash: null };
+    }
     const uid = existing ?? crypto.randomUUID();
     return {
       idHash: await externalIdHash(testId, uid),
@@ -705,6 +704,19 @@ export function createApp(options: AppOptions): Hono {
         : `${BROWSER_ID_COOKIE}=${uid}; Max-Age=${BROWSER_ID_TTL_S}; ` +
           `Path=/; Secure; HttpOnly; SameSite=Lax`
     };
+  }
+
+  /** No handoff token for a visitor without a stored assignment. */
+  const NOBODY = { idHash: null };
+
+  /**
+   * HEAD asks where a link goes, not to follow it (link checkers, mail
+   * scanners), and Hono answers it through the GET routes. A visitor who
+   * already has an assignment gets the same Location as GET; nothing is
+   * recorded for anyone.
+   */
+  function isHead(c: { req: { raw: Request } }): boolean {
+    return c.req.raw.method === "HEAD";
   }
 
   /**
@@ -935,13 +947,22 @@ export function createApp(options: AppOptions): Hono {
     if (verdict === false) {
       return c.json({ error: "destination not allowed by this server" }, 403);
     }
-    const { cell } = await service.assign(params, identity);
+    const { cell, stored } = await service.assign(params, identity, {
+      readOnly: isHead(c)
+    });
     const choice = decodeCell(params.slotSizes, cell);
     const variant = slot.variants[choice[slot.index]];
     const target = (variant.url ?? variant.image) as string;
     // Handoff decoration applies to pages, not image assets.
     const decorated = variant.url
-      ? maybeDecorate(decoded, identity, cell, choice, target, query)
+      ? maybeDecorate(
+          decoded,
+          stored ? identity : NOBODY,
+          cell,
+          choice,
+          target,
+          query
+        )
       : target;
     const destination = await maybeSignAsset(decorated, c.req.url);
     // Unverified destinations show the continue screen, but only to a
@@ -1030,7 +1051,9 @@ export function createApp(options: AppOptions): Hono {
       return c.json({ error: "destination not allowed by this server" }, 403);
     }
     // A click implies a serve, so assign (sticky or fresh) before rewarding.
-    const { cell, created } = await service.assign(params, identity);
+    const { cell, created, stored } = await service.assign(params, identity, {
+      readOnly: isHead(c)
+    });
     const choice = decodeCell(params.slotSizes, cell);
     const target = pickTarget(choice) as string;
     // Never reward an identity BORN on this request: a crawler or link
@@ -1042,7 +1065,7 @@ export function createApp(options: AppOptions): Hono {
     // A real first-time visitor still gets their assignment (and cookie)
     // here; their conversions count from the next identified touch
     // (pixel, tag, later click).
-    if (identity.idHash && !created) {
+    if (identity.idHash && !created && !isHead(c)) {
       await service.reward(
         decoded.testId,
         identity.idHash,
@@ -1051,7 +1074,14 @@ export function createApp(options: AppOptions): Hono {
       );
     }
     const destination = await maybeSignAsset(
-      maybeDecorate(decoded, identity, cell, choice, target, query),
+      maybeDecorate(
+        decoded,
+        stored ? identity : NOBODY,
+        cell,
+        choice,
+        target,
+        query
+      ),
       c.req.url
     );
     // The reward above is already recorded either way; abandonment at
@@ -1087,7 +1117,7 @@ export function createApp(options: AppOptions): Hono {
       // or link-scanner drive rewardTotal to Infinity.
       if (
         idHash &&
-        c.req.raw.method !== "HEAD" &&
+        !isHead(c) &&
         Number.isFinite(amount) &&
         amount > 0 &&
         amount <= MAX_REWARD_AMOUNT
