@@ -667,12 +667,18 @@ export function createApp(options: AppOptions): Hono {
   async function resolveServeIdentity(
     c: {
       req: {
+        raw: Request;
         query(name: string): string | undefined;
         header(name: string): string | undefined;
       };
     },
     testId: string
   ): Promise<{ idHash: string | null; setCookie?: string }> {
+    // HEAD asks where a link goes, not to follow it (link checkers, mail
+    // scanners). Answer it, but as nobody: no assignment, no conversion.
+    if (c.req.raw.method === "HEAD") {
+      return { idHash: null };
+    }
     const raw = c.req.query("id");
     if (raw) {
       return { idHash: await externalIdHash(testId, raw) };
@@ -1024,15 +1030,19 @@ export function createApp(options: AppOptions): Hono {
       return c.json({ error: "destination not allowed by this server" }, 403);
     }
     // A click implies a serve, so assign (sticky or fresh) before rewarding.
-    const { cell } = await service.assign(params, identity);
+    const { cell, created } = await service.assign(params, identity);
     const choice = decodeCell(params.slotSizes, cell);
     const target = pickTarget(choice) as string;
     // Never reward an identity BORN on this request: a crawler or link
     // scanner presenting browser headers would otherwise mint a cookie
-    // and count a conversion in one hit. A real first-time visitor
-    // still gets their assignment and cookie here; their conversions
-    // count from the next identified touch (pixel, tag, later click).
-    if (identity.idHash && !ctx.setCookie) {
+    // and count a conversion in one hit. The same goes for ?id= links:
+    // mail security gateways follow the click link before delivery, for
+    // a recipient who has not loaded any variant yet, and a click by
+    // someone who saw no variant says nothing about which one is better.
+    // A real first-time visitor still gets their assignment (and cookie)
+    // here; their conversions count from the next identified touch
+    // (pixel, tag, later click).
+    if (identity.idHash && !created) {
       await service.reward(
         decoded.testId,
         identity.idHash,
@@ -1077,6 +1087,7 @@ export function createApp(options: AppOptions): Hono {
       // or link-scanner drive rewardTotal to Infinity.
       if (
         idHash &&
+        c.req.raw.method !== "HEAD" &&
         Number.isFinite(amount) &&
         amount > 0 &&
         amount <= MAX_REWARD_AMOUNT

@@ -1992,6 +1992,37 @@ describe("fresh-minted identities never reward", () => {
     expect(s.totalAssignments).toBe(1);
     expect(sumConversions(s)).toBe(1);
   });
+
+  it("an ?id= click by someone never served counts nothing until they are", async () => {
+    const { encoded } = await makeTest();
+    // A mail gateway follows the click link before the email is delivered.
+    const scan = await app.request(`/c/${encoded}?id=reader&auto=0`);
+    expect(scan.status).toBe(302);
+    expect(sumConversions(await stats(encoded))).toBe(0);
+    // The reader opens the email, then clicks: that one counts, once.
+    await app.request(`/s/${encoded}?id=reader&auto=0`);
+    expect(sumConversions(await stats(encoded))).toBe(0);
+    await app.request(`/c/${encoded}?id=reader&auto=0`);
+    const s = await stats(encoded);
+    expect(s.totalAssignments).toBe(1);
+    expect(sumConversions(s)).toBe(1);
+  });
+
+  it("answers HEAD on every visitor link without recording anything", async () => {
+    const { encoded } = await makeTest();
+    const head = { method: "HEAD" };
+    const fresh = await app.request(`/c/${encoded}?id=h&auto=0`, head);
+    expect(fresh.status).toBe(302);
+    expect(fresh.headers.get("location")).toBeTruthy();
+    await app.request(`/s/${encoded}?id=h&auto=0`, head);
+    expect((await stats(encoded)).totalAssignments).toBe(0);
+    await app.request(`/s/${encoded}?id=h&auto=0`);
+    await app.request(`/c/${encoded}?id=h&auto=0`, head);
+    await app.request(`/px/${encoded}?id=h`, head);
+    const s = await stats(encoded);
+    expect(s.totalAssignments).toBe(1);
+    expect(sumConversions(s)).toBe(0);
+  });
 });
 
 describe("readable bucket labels", () => {
